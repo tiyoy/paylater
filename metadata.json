@@ -1,0 +1,5 @@
+{
+  "name": "PayLater Buku Kasbon & Piutang PWA",
+  "description": "Aplikasi pencatatan kasbon, piutang, dan paylater kantin/kantor offline-first dengan Firebase Auth, Firestore real-time sync, ekspor/impor CSV, dashboard analitik, dan mode gelap/terang adaptif sistem.",
+  "requestFramePermissions": []
+}
