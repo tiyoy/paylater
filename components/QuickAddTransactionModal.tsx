@@ -183,7 +183,7 @@ export const QuickAddTransactionModal: React.FC<QuickAddTransactionModalProps> =
             }`}
           >
             <Wallet className="w-3.5 h-3.5" />
-            <span>+ Deposit</span>
+            <span>Deposit</span>
           </button>
         </div>
 

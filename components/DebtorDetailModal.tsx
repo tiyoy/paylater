@@ -192,22 +192,22 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={() => onAddTransaction(debtor, 'charge')}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+              className="flex w-20 items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Kasbon</span>
             </button>
             <button
               onClick={() => onAddTransaction(debtor, 'deposit')}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+              className="flex w-20 items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold transition cursor-pointer"
             >
               <Wallet className="w-3.5 h-3.5" />
-              <span>+ Deposit</span>
+              <span>Deposit</span>
             </button>
             {bal.netDebt > 0 && (
               <button
                 onClick={() => onPayTransaction(debtor)}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+                className="flex w-20 items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
               >
                 <Banknote className="w-3.5 h-3.5" />
                 <span>Bayar</span>

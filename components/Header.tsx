@@ -44,7 +44,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl transition-all">
       <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
-        <div className="flex h-15 sm:h-16 items-center justify-between gap-2">
+        <div className="flex flex-col gap-2 py-2 sm:h-16 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:py-0">
           {/* Logo & Dynamic Store Name */}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="relative flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 shadow-md shadow-emerald-950/50">
@@ -68,7 +68,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Right: Clean & uncluttered status + layout switcher */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:flex-nowrap sm:justify-end sm:gap-2 shrink-0">
             {/* Minimal Layout Switcher */}
             <div className="flex items-center gap-0.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-xs">
               <button
@@ -124,52 +124,54 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
 
-            {/* Quick Theme Switcher Button */}
-            {onToggleThemeMode && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              {/* Cloud Status Pill */}
               <button
-                onClick={onToggleThemeMode}
-                className="p-2 rounded-xl border border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white transition cursor-pointer shadow-sm"
-                title={`Tema saat ini: ${
-                  themeMode === 'system'
-                    ? 'Otomatis Sesuai Sistem'
-                    : themeMode === 'light'
-                    ? 'Mode Terang'
-                    : 'Mode Gelap'
-                } (Klik untuk berganti)`}
+                onClick={onOpenSyncModal}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+                  syncState === 'synced'
+                    ? 'border-emerald-800/60 bg-emerald-950/30 text-emerald-400 hover:bg-emerald-900/40'
+                    : syncState === 'syncing'
+                    ? 'border-blue-800/60 bg-blue-950/30 text-blue-400 animate-pulse'
+                    : 'border-amber-800/60 bg-amber-950/30 text-amber-400'
+                }`}
+                title="Status Sinkronisasi Awan & Google Firestore"
               >
-                {themeMode === 'system' ? (
-                  <Monitor className="w-4 h-4 text-emerald-400" />
-                ) : themeMode === 'light' ? (
-                  <Sun className="w-4 h-4 text-amber-400" />
+                {syncState === 'synced' ? (
+                  <CloudCheck className="w-4 h-4 text-emerald-400" />
+                ) : syncState === 'syncing' ? (
+                  <Cloud className="w-4 h-4 text-blue-400 animate-spin" />
                 ) : (
-                  <Moon className="w-4 h-4 text-indigo-400" />
+                  <CloudAlert className="w-4 h-4 text-amber-400" />
                 )}
+                <span className="hidden sm:inline font-mono text-[11px]">
+                  {syncState === 'synced' ? 'Online' : syncState === 'syncing' ? 'Sync...' : 'Offline'}
+                </span>
               </button>
-            )}
 
-            {/* Cloud Status Pill */}
-            <button
-              onClick={onOpenSyncModal}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
-                syncState === 'synced'
-                  ? 'border-emerald-800/60 bg-emerald-950/30 text-emerald-400 hover:bg-emerald-900/40'
-                  : syncState === 'syncing'
-                  ? 'border-blue-800/60 bg-blue-950/30 text-blue-400 animate-pulse'
-                  : 'border-amber-800/60 bg-amber-950/30 text-amber-400'
-              }`}
-              title="Status Sinkronisasi Awan & Google Firestore"
-            >
-              {syncState === 'synced' ? (
-                <CloudCheck className="w-4 h-4 text-emerald-400" />
-              ) : syncState === 'syncing' ? (
-                <Cloud className="w-4 h-4 text-blue-400 animate-spin" />
-              ) : (
-                <CloudAlert className="w-4 h-4 text-amber-400" />
+              {/* Quick Theme Switcher Button */}
+              {onToggleThemeMode && (
+                <button
+                  onClick={onToggleThemeMode}
+                  className="p-2 rounded-xl border border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white transition cursor-pointer shadow-sm"
+                  title={`Tema saat ini: ${
+                    themeMode === 'system'
+                      ? 'Otomatis Sesuai Sistem'
+                      : themeMode === 'light'
+                      ? 'Mode Terang'
+                      : 'Mode Gelap'
+                  } (Klik untuk berganti)`}
+                >
+                  {themeMode === 'system' ? (
+                    <Monitor className="w-4 h-4 text-emerald-400" />
+                  ) : themeMode === 'light' ? (
+                    <Sun className="w-4 h-4 text-amber-400" />
+                  ) : (
+                    <Moon className="w-4 h-4 text-indigo-400" />
+                  )}
+                </button>
               )}
-              <span className="hidden sm:inline font-mono text-[11px]">
-                {syncState === 'synced' ? 'Online' : syncState === 'syncing' ? 'Sync...' : 'Offline'}
-              </span>
-            </button>
+            </div>
 
             {/* Google User Avatar if logged in */}
             {googleUser && (

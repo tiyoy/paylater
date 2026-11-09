@@ -219,7 +219,7 @@ export const DebtorCardView: React.FC<DebtorCardViewProps> = ({
                 {/* Tambah Kasbon (+) */}
                 <button
                   onClick={() => onAddTransaction(debtor, 'charge')}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold transition cursor-pointer"
+                  className="flex w-20 items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold transition cursor-pointer"
                   title="Tambah kasbon / belanja"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -229,18 +229,18 @@ export const DebtorCardView: React.FC<DebtorCardViewProps> = ({
                 {/* Tambah Deposit (💰) */}
                 <button
                   onClick={() => onAddTransaction(debtor, 'deposit')}
-                  className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-teal-300 font-semibold transition cursor-pointer"
+                  className="flex w-20 items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-teal-300 font-semibold transition cursor-pointer"
                   title="Setor deposit / saldo perorangan"
                 >
                   <Wallet className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>+ Depo</span>
+                  <span>Depo</span>
                 </button>
 
                 {/* Bayar / Cicil */}
                 {hasDebt && (
                   <button
                     onClick={() => onPayTransaction(debtor)}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold transition cursor-pointer"
+                    className="flex w-20 items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold transition cursor-pointer"
                     title="Bayar cicil atau lunas"
                   >
                     <Banknote className="w-3.5 h-3.5 stroke-[2.5]" />
