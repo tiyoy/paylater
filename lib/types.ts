@@ -77,7 +77,8 @@ export interface ParseResult {
   netAmount: number;
 }
 
-export type FontChoice = 'sans' | 'mono' | 'handwriting' | 'rounded';
+import type { FontChoice } from './fonts';
+export type { FontChoice } from './fonts';
 export type ColorPalette = 'emerald' | 'amber' | 'indigo' | 'rose' | 'cyan' | 'monochrome';
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -99,4 +100,3 @@ export interface AppSettings {
   googleUser: GoogleAccount | null;
   autoSyncEnabled: boolean;
 }
-

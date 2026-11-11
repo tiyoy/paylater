@@ -9,6 +9,7 @@ import {
   fetchSettingsFromFirestore,
   getCachedGoogleUser,
 } from './firebase';
+import { applyFontChoiceToDOM, normalizeFontChoice } from './fonts';
 
 const STORAGE_KEY = 'PAYLATER_DATA_V1';
 const E2EE_STORAGE_KEY = 'PAYLATER_E2EE_DATA';
@@ -256,7 +257,7 @@ export const SETTINGS_STORAGE_KEY = 'PAYLATER_APP_SETTINGS_V1';
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   storeName: 'PayLater Kantin',
   ownerName: 'Kasir / Pengelola',
-  fontChoice: 'sans',
+  fontChoice: 'default',
   colorPalette: 'emerald',
   themeMode: 'system',
   googleUser: null,
@@ -273,6 +274,7 @@ export function loadAppSettings(): AppSettings {
       return {
         ...DEFAULT_APP_SETTINGS,
         ...parsed,
+        fontChoice: normalizeFontChoice(parsed.fontChoice),
         googleUser: cachedUser || parsed.googleUser || null,
       };
     }
@@ -324,7 +326,7 @@ export function initSystemThemeWatcher(onThemeChange?: () => void): () => void {
 
 export function applyAppSettingsToDOM(settings: AppSettings): void {
   if (typeof document === 'undefined') return;
-  document.body.setAttribute('data-font', settings.fontChoice);
+  applyFontChoiceToDOM(settings.fontChoice);
   document.documentElement.setAttribute('data-theme', settings.colorPalette);
 
   const resolved = resolveThemeMode(settings.themeMode);

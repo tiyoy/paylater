@@ -1,4 +1,5 @@
 import type {Metadata, Viewport} from 'next';
+import { FONT_OPTIONS, LEGACY_FONT_CHOICES } from '@/lib/fonts';
 import './globals.css';
 
 export const viewport: Viewport = {
@@ -37,9 +38,11 @@ export const metadata: Metadata = {
 const themeInitScript = `
 (function() {
   try {
+    var fontOptions = ${JSON.stringify(FONT_OPTIONS)};
+    var legacyFontChoices = ${JSON.stringify(LEGACY_FONT_CHOICES)};
     var raw = localStorage.getItem('PAYLATER_APP_SETTINGS_V1');
     var mode = 'system';
-    var font = 'sans';
+    var font = 'default';
     var theme = 'emerald';
     if (raw) {
       var parsed = JSON.parse(raw);
@@ -58,6 +61,43 @@ const themeInitScript = `
     html.classList.add(isDark ? 'dark' : 'light');
     html.setAttribute('data-theme-mode', isDark ? 'dark' : 'light');
     html.setAttribute('data-theme', theme);
+    font = legacyFontChoices[font] || font;
+    var selectedFont = fontOptions.find(function(option) { return option.id === font; }) || fontOptions[0];
+    html.setAttribute('data-font', selectedFont.id);
+    if (selectedFont.family) {
+      html.style.setProperty('--font-sans', selectedFont.family);
+    } else {
+      html.style.removeProperty('--font-sans');
+    }
+    if (document.body) document.body.setAttribute('data-font', selectedFont.id);
+    var fontLink = document.getElementById('paylater-google-font');
+    if (selectedFont.google) {
+      var googleFontsOrigin = 'https://fonts.googleapis.com';
+      var googleFontsStaticOrigin = 'https://fonts.gstatic.com';
+      if (!document.head.querySelector('link[rel="preconnect"][href="' + googleFontsOrigin + '"]')) {
+        var fontsPreconnect = document.createElement('link');
+        fontsPreconnect.rel = 'preconnect';
+        fontsPreconnect.href = googleFontsOrigin;
+        document.head.appendChild(fontsPreconnect);
+      }
+      if (!document.head.querySelector('link[rel="preconnect"][href="' + googleFontsStaticOrigin + '"]')) {
+        var staticPreconnect = document.createElement('link');
+        staticPreconnect.rel = 'preconnect';
+        staticPreconnect.href = googleFontsStaticOrigin;
+        staticPreconnect.crossOrigin = 'anonymous';
+        document.head.appendChild(staticPreconnect);
+      }
+      if (!fontLink) {
+        fontLink = document.createElement('link');
+        fontLink.id = 'paylater-google-font';
+        fontLink.rel = 'stylesheet';
+        document.head.appendChild(fontLink);
+      }
+      var fontStylesheetHref = 'https://fonts.googleapis.com/css2?family=' + selectedFont.google + ':wght@400;700&display=swap';
+      if (fontLink.href !== fontStylesheetHref) fontLink.href = fontStylesheetHref;
+    } else if (fontLink) {
+      fontLink.remove();
+    }
   } catch (e) {}
 })();
 `;

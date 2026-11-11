@@ -26,6 +26,7 @@ import {
   DownloadCloud,
 } from 'lucide-react';
 import { AppSettings, FontChoice, ColorPalette, ThemeMode, Debtor } from '@/lib/types';
+import { FONT_OPTIONS, SYSTEM_FONT_FAMILY } from '@/lib/fonts';
 import { exportDebtorsToCSV, downloadCSV } from '@/lib/csv';
 import {
   signInWithGoogle,
@@ -755,108 +756,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* 1. Sans Modern */}
-                <div
-                  onClick={() => handleFontChange('sans')}
-                  className={`p-4 rounded-2xl border transition cursor-pointer ${
-                    selectedFont === 'sans'
-                      ? 'border-emerald-500 bg-emerald-950/20 shadow-md ring-1 ring-emerald-500/40'
-                      : 'border-slate-800 bg-slate-900/60 hover:bg-slate-800/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-white font-sans">
-                      Sans Modern (Inter)
-                    </span>
-                    {selectedFont === 'sans' && (
-                      <Check className="w-4 h-4 text-emerald-400 stroke-[3]" />
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-400 mt-1 font-sans">
-                    Standar modern, bersih, tajam & mudah dibaca di ponsel.
-                  </p>
-                  <div className="mt-3 p-2 rounded-lg bg-slate-950 border border-slate-800 font-sans text-xs text-slate-300">
-                    Mas Erik: Dunhill = 44rb + Teh = 15rb
-                  </div>
-                </div>
-
-                {/* 2. Monospace POS */}
-                <div
-                  onClick={() => handleFontChange('mono')}
-                  className={`p-4 rounded-2xl border transition cursor-pointer ${
-                    selectedFont === 'mono'
-                      ? 'border-emerald-500 bg-emerald-950/20 shadow-md ring-1 ring-emerald-500/40'
-                      : 'border-slate-800 bg-slate-900/60 hover:bg-slate-800/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-white font-mono">
-                      Monospace POS (Kasir)
-                    </span>
-                    {selectedFont === 'mono' && (
-                      <Check className="w-4 h-4 text-emerald-400 stroke-[3]" />
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-400 mt-1 font-mono">
-                    Gaya struk thermal kasir & kalkulator terminal.
-                  </p>
-                  <div className="mt-3 p-2 rounded-lg bg-slate-950 border border-slate-800 font-mono text-xs text-slate-300">
-                    Mas Erik: Dunhill = 44rb + Teh = 15rb
-                  </div>
-                </div>
-
-                {/* 3. Handwritten Casual */}
-                <div
-                  onClick={() => handleFontChange('handwriting')}
-                  className={`p-4 rounded-2xl border transition cursor-pointer ${
-                    selectedFont === 'handwriting'
-                      ? 'border-emerald-500 bg-emerald-950/20 shadow-md ring-1 ring-emerald-500/40'
-                      : 'border-slate-800 bg-slate-900/60 hover:bg-slate-800/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-base font-bold text-white tracking-wide">
-                      Handwritten (Coretan Santai)
-                    </span>
-                    {selectedFont === 'handwriting' && (
-                      <Check className="w-4 h-4 text-emerald-400 stroke-[3]" />
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Gaya catatan buku notepad tulisan tangan asli.
-                  </p>
-                  <div
-                    className="mt-3 p-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-amber-300"
-                    style={{ fontFamily: '"Caveat", "Segoe Print", cursive' }}
+                {FONT_OPTIONS.map((font) => (
+                  <button
+                    key={font.id}
+                    type="button"
+                    aria-pressed={selectedFont === font.id}
+                    onClick={() => handleFontChange(font.id)}
+                    className={`p-4 rounded-2xl border text-left transition cursor-pointer ${
+                      selectedFont === font.id
+                        ? 'border-emerald-500 bg-emerald-950/20 shadow-md ring-1 ring-emerald-500/40'
+                        : 'border-slate-800 bg-slate-900/60 hover:bg-slate-800/40'
+                    }`}
+                    style={{ fontFamily: font.family ?? SYSTEM_FONT_FAMILY }}
                   >
-                    Mas Erik: Dunhill = 44rb + Teh = 15rb
-                  </div>
-                </div>
-
-                {/* 4. Rounded Friendly */}
-                <div
-                  onClick={() => handleFontChange('rounded')}
-                  className={`p-4 rounded-2xl border transition cursor-pointer ${
-                    selectedFont === 'rounded'
-                      ? 'border-emerald-500 bg-emerald-950/20 shadow-md ring-1 ring-emerald-500/40'
-                      : 'border-slate-800 bg-slate-900/60 hover:bg-slate-800/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-white">
-                      Rounded Friendly
+                    <span className="flex items-center justify-between text-sm font-bold text-white">
+                      {font.label}
+                      {selectedFont === font.id && (
+                        <Check className="w-4 h-4 text-emerald-400 stroke-[3]" />
+                      )}
                     </span>
-                    {selectedFont === 'rounded' && (
-                      <Check className="w-4 h-4 text-emerald-400 stroke-[3]" />
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Tipografi kurva membulat yang ramah dan nyaman.
-                  </p>
-                  <div className="mt-3 p-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300">
-                    Mas Erik: Dunhill = 44rb + Teh = 15rb
-                  </div>
-                </div>
+                    <span className="block text-xs text-slate-400 mt-1">
+                      {font.google ? 'Google Fonts · perlu koneksi internet' : 'Font sistem perangkat'}
+                    </span>
+                    <span className="block mt-3 p-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300">
+                      Aa 0123 · Kasbon PayLater
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
           )}
