@@ -93,7 +93,7 @@ export const AdvancedSearchFilter: React.FC<AdvancedSearchFilterProps> = ({
             onClick={() => onStatusChange('all')}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
               statusFilter === 'all'
-                ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                ? 'theme-accent-fill shadow-sm'
                 : 'bg-slate-800/60 text-slate-300 hover:bg-slate-800'
             }`}
           >
@@ -170,7 +170,7 @@ export const AdvancedSearchFilter: React.FC<AdvancedSearchFilterProps> = ({
                   onClick={() => onMinAmountChange(minAmount === amt ? null : amt === 0 ? null : amt)}
                   className={`px-2.5 py-1 rounded-lg border font-mono font-medium transition cursor-pointer ${
                     (amt === 0 && minAmount === null) || minAmount === amt
-                      ? 'border-emerald-500 bg-emerald-500/20 text-emerald-400 font-bold'
+                      ? 'theme-accent-outline theme-accent-soft theme-accent-text font-bold'
                       : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
                   }`}
                 >

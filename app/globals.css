@@ -20,37 +20,163 @@ body[data-font="rounded"], [data-font="rounded"] {
 /* Theme accent variables */
 :root {
   --primary-accent: #10b981;
+  --primary-hover: #34d399;
+  --primary-foreground: #022c22;
+  --primary-text-light: #047857;
   --primary-glow: rgba(16, 185, 129, 0.25);
 }
 
 [data-theme="emerald"] {
   --primary-accent: #10b981;
+  --primary-hover: #34d399;
+  --primary-foreground: #022c22;
+  --primary-text-light: #047857;
   --primary-glow: rgba(16, 185, 129, 0.25);
 }
 
 [data-theme="amber"] {
   --primary-accent: #f59e0b;
+  --primary-hover: #fbbf24;
+  --primary-foreground: #422006;
+  --primary-text-light: #b45309;
   --primary-glow: rgba(245, 158, 11, 0.25);
 }
 
 [data-theme="indigo"] {
   --primary-accent: #6366f1;
+  --primary-hover: #818cf8;
+  --primary-foreground: #ffffff;
+  --primary-text-light: #4338ca;
   --primary-glow: rgba(99, 102, 241, 0.25);
 }
 
 [data-theme="rose"] {
   --primary-accent: #f43f5e;
+  --primary-hover: #fb7185;
+  --primary-foreground: #ffffff;
+  --primary-text-light: #be123c;
   --primary-glow: rgba(244, 63, 94, 0.25);
 }
 
 [data-theme="cyan"] {
   --primary-accent: #06b6d4;
+  --primary-hover: #22d3ee;
+  --primary-foreground: #083344;
+  --primary-text-light: #0e7490;
   --primary-glow: rgba(6, 182, 212, 0.25);
 }
 
 [data-theme="monochrome"] {
   --primary-accent: #64748b;
+  --primary-hover: #94a3b8;
+  --primary-foreground: #ffffff;
+  --primary-text-light: #475569;
   --primary-glow: rgba(100, 116, 139, 0.2);
+}
+
+html[data-theme="amber"] {
+  --color-emerald-50: var(--color-amber-50);
+  --color-emerald-100: var(--color-amber-100);
+  --color-emerald-200: var(--color-amber-200);
+  --color-emerald-300: var(--color-amber-300);
+  --color-emerald-400: var(--color-amber-400);
+  --color-emerald-500: var(--color-amber-500);
+  --color-emerald-600: var(--color-amber-600);
+  --color-emerald-700: var(--color-amber-700);
+  --color-emerald-800: var(--color-amber-800);
+  --color-emerald-900: var(--color-amber-900);
+  --color-emerald-950: var(--color-amber-950);
+}
+
+html[data-theme="indigo"] {
+  --color-emerald-50: var(--color-indigo-50);
+  --color-emerald-100: var(--color-indigo-100);
+  --color-emerald-200: var(--color-indigo-200);
+  --color-emerald-300: var(--color-indigo-300);
+  --color-emerald-400: var(--color-indigo-400);
+  --color-emerald-500: var(--color-indigo-500);
+  --color-emerald-600: var(--color-indigo-600);
+  --color-emerald-700: var(--color-indigo-700);
+  --color-emerald-800: var(--color-indigo-800);
+  --color-emerald-900: var(--color-indigo-900);
+  --color-emerald-950: var(--color-indigo-950);
+}
+
+html[data-theme="rose"] {
+  --color-emerald-50: var(--color-rose-50);
+  --color-emerald-100: var(--color-rose-100);
+  --color-emerald-200: var(--color-rose-200);
+  --color-emerald-300: var(--color-rose-300);
+  --color-emerald-400: var(--color-rose-400);
+  --color-emerald-500: var(--color-rose-500);
+  --color-emerald-600: var(--color-rose-600);
+  --color-emerald-700: var(--color-rose-700);
+  --color-emerald-800: var(--color-rose-800);
+  --color-emerald-900: var(--color-rose-900);
+  --color-emerald-950: var(--color-rose-950);
+}
+
+html[data-theme="cyan"] {
+  --color-emerald-50: var(--color-cyan-50);
+  --color-emerald-100: var(--color-cyan-100);
+  --color-emerald-200: var(--color-cyan-200);
+  --color-emerald-300: var(--color-cyan-300);
+  --color-emerald-400: var(--color-cyan-400);
+  --color-emerald-500: var(--color-cyan-500);
+  --color-emerald-600: var(--color-cyan-600);
+  --color-emerald-700: var(--color-cyan-700);
+  --color-emerald-800: var(--color-cyan-800);
+  --color-emerald-900: var(--color-cyan-900);
+  --color-emerald-950: var(--color-cyan-950);
+}
+
+html[data-theme="monochrome"] {
+  --color-emerald-50: var(--color-slate-50);
+  --color-emerald-100: var(--color-slate-100);
+  --color-emerald-200: var(--color-slate-200);
+  --color-emerald-300: var(--color-slate-300);
+  --color-emerald-400: var(--color-slate-400);
+  --color-emerald-500: var(--color-slate-500);
+  --color-emerald-600: var(--color-slate-600);
+  --color-emerald-700: var(--color-slate-700);
+  --color-emerald-800: var(--color-slate-800);
+  --color-emerald-900: var(--color-slate-900);
+  --color-emerald-950: var(--color-slate-950);
+}
+
+.theme-accent-fill {
+  background-color: var(--primary-accent);
+  color: var(--primary-foreground);
+  box-shadow: 0 8px 20px var(--primary-glow);
+}
+
+.theme-accent-fill:hover {
+  background-color: var(--primary-hover);
+}
+
+.theme-accent-text {
+  color: var(--primary-accent);
+}
+
+html.light .theme-accent-text {
+  color: var(--primary-text-light);
+}
+
+.theme-accent-soft {
+  background-color: color-mix(in srgb, var(--primary-accent) 15%, transparent);
+}
+
+.theme-accent-outline {
+  border-color: var(--primary-accent);
+  box-shadow: 0 0 0 1px var(--primary-accent);
+}
+
+.theme-accent-glow {
+  background-color: color-mix(in srgb, var(--primary-accent) 30%, transparent);
+}
+
+.group:hover .theme-accent-glow {
+  background-color: color-mix(in srgb, var(--primary-accent) 50%, transparent);
 }
 
 /* ========================================================
@@ -155,7 +281,7 @@ html.light .bg-emerald-500,
 html.light .bg-blue-600,
 html.light .bg-rose-600,
 html.light .bg-amber-600 {
-  color: #ffffff !important;
+  color: var(--primary-foreground) !important;
 }
 html.light button.bg-emerald-600 *,
 html.light button.bg-emerald-500 *,
@@ -167,7 +293,7 @@ html.light .bg-emerald-500 .text-white,
 html.light .bg-blue-600 .text-white,
 html.light .bg-rose-600 .text-white,
 html.light .bg-amber-600 .text-white {
-  color: #ffffff !important;
+  color: var(--primary-foreground) !important;
 }
 
 /* Preserve dark text inside bright badges */
@@ -192,8 +318,8 @@ html.light textarea::placeholder {
 html.light input:focus,
 html.light textarea:focus,
 html.light select:focus {
-  border-color: #10b981 !important;
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2) !important;
+  border-color: var(--primary-accent) !important;
+  box-shadow: 0 0 0 2px var(--primary-glow) !important;
 }
 
 /* Shadows in Light Mode */
@@ -231,9 +357,9 @@ html.light .bg-slate-950\/40 {
 html.light .bg-slate-950\/30 {
   background-color: rgba(241, 245, 249, 0.65) !important;
 }
-/* Chip terpilih di POS dinjadi tint emerald agar jelas terpilih di mode terang */
+/* Keep selected POS chips tinted with the active accent in light mode. */
 html.light .bg-slate-950\/20 {
-  background-color: rgba(16, 185, 129, 0.14) !important;
+  background-color: color-mix(in srgb, var(--primary-accent) 14%, transparent) !important;
 }
 html.light .bg-slate-950\/10 {
   background-color: rgba(241, 245, 249, 0.55) !important;
@@ -254,7 +380,7 @@ html.light .to-slate-900\/90 {
   --tw-gradient-to: rgba(255, 255, 255, 0.92);
 }
 html.light .to-emerald-950\/40 {
-  --tw-gradient-to: rgba(236, 253, 245, 0.92);
+  --tw-gradient-to: color-mix(in srgb, var(--primary-accent) 8%, white);
 }
 
 /* --- Teks putih di atas gradient berwarna (tombol CTA aksen) tetap putih --- */
@@ -284,8 +410,14 @@ html.light .text-teal-500 {
 }
 html.light .text-emerald-300,
 html.light .text-emerald-400,
-html.light .text-emerald-500 {
-  color: #047857 !important;
+html.light .text-emerald-500,
+html.light [class~="text-emerald-400/90"] {
+  color: var(--primary-text-light) !important;
+}
+html.light .text-green-300,
+html.light .text-green-400,
+html.light .text-green-500 {
+  color: #15803d !important;
 }
 html.light .text-blue-300,
 html.light .text-blue-400,
@@ -330,7 +462,7 @@ html.light [class*="hover:bg-amber-950"]:hover,
 html.light [class*="hover:bg-teal-950"]:hover,
 html.light [class*="hover:bg-emerald-950"]:hover,
 html.light [class*="hover:bg-rose-950"]:hover {
-  background-color: rgba(148, 163, 184, 0.18) !important;
+  background-color: color-mix(in srgb, var(--primary-accent) 14%, white) !important;
 }
 /* hover:text-white memaklumi teks putih di latar terang — alihkan ke gelapnya */
 html.light [class*="hover:text-white"]:hover {

@@ -334,7 +334,7 @@ export const RankingModal: React.FC<RankingModalProps> = ({
                                 {item.debtor.name}
                               </h4>
                               {item.debtor.status === 'paid' && (
-                                <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded font-bold">
+                                <span className="text-[10px] text-green-400 bg-green-500/10 border border-green-500/20 px-1.5 py-0.5 rounded font-bold">
                                   LUNAS
                                 </span>
                               )}

@@ -245,7 +245,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   Pengaturan Aplikasi
                 </h3>
                 {saveToast && (
-                  <span className="rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-bold px-2 py-0.5 animate-in fade-in">
+                  <span className="rounded bg-green-500/20 text-green-400 text-[10px] font-bold px-2 py-0.5 animate-in fade-in">
                     Tersimpan!
                   </span>
                 )}
@@ -488,7 +488,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <div className="h-5 w-5 rounded-full bg-emerald-500 shadow-md" />
+                      <div
+                        className="h-5 w-5 rounded-full bg-emerald-500 shadow-md"
+                        style={{ backgroundColor: '#10b981' }}
+                      />
                       {selectedPalette === 'emerald' && (
                         <Check className="w-4 h-4 text-emerald-400 stroke-[3]" />
                       )}
@@ -622,7 +625,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <span
                           className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                             settings.googleUser
-                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                              ? 'bg-green-500/20 text-green-400 border border-green-500/30'
                               : 'bg-slate-800 text-slate-400'
                           }`}
                         >
@@ -689,7 +692,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                     <div className="flex items-center justify-between text-xs text-slate-400">
                       <span>Status Firestore:</span>
-                      <span className="font-mono text-emerald-400 font-bold">
+                      <span
+                        className={`font-mono font-bold ${
+                          syncState === 'synced' ? 'text-green-400' : 'text-emerald-400'
+                        }`}
+                      >
                         {syncState === 'synced'
                           ? '✅ Tersinkron di Cloud Firestore'
                           : syncState === 'syncing'

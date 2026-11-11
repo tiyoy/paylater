@@ -144,7 +144,7 @@ export const EncryptionModal: React.FC<EncryptionModalProps> = ({
         )}
 
         {successMsg && (
-          <div className="mt-3 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
+          <div className="mt-3 p-3 rounded-xl bg-green-500/15 border border-green-500/30 text-green-300 text-xs flex items-center gap-2">
             <CheckCircle className="w-4 h-4 flex-shrink-0" />
             <span>{successMsg}</span>
           </div>

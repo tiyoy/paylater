@@ -160,7 +160,7 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
                       ? bal.status === 'partial'
                         ? 'text-blue-400'
                         : 'text-amber-400'
-                      : 'text-emerald-400'
+                      : 'text-green-400'
                   }`}
                 >
                   {formatRupiah(bal.netDebt)}
@@ -390,8 +390,8 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
                     >
                       {isWaLinkCopied ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          <span className="text-emerald-400">Tersalin!</span>
+                          <Check className="w-3.5 h-3.5 text-green-400" />
+                          <span className="text-green-400">Tersalin!</span>
                         </>
                       ) : (
                         <>
@@ -430,7 +430,7 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
                     }}
                     className="text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1 transition cursor-pointer"
                   >
-                    {isMsgCopied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                    {isMsgCopied ? <Check className="w-3 h-3 text-green-400" /> : <Copy className="w-3 h-3" />}
                     <span>{isMsgCopied ? 'Teks Tersalin!' : 'Salin Seluruh Teks'}</span>
                   </button>
                 </div>
@@ -556,8 +556,8 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
                 >
                   {isCopied ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-400" />
-                      <span className="text-emerald-400">Tersalin!</span>
+                      <Check className="w-4 h-4 text-green-400" />
+                      <span className="text-green-400">Tersalin!</span>
                     </>
                   ) : (
                     <>
@@ -581,7 +581,7 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
               Lunaskan Seluruh Kasbon ({formatRupiah(bal.netDebt)})
             </button>
           ) : (
-            <span className="text-emerald-400 font-bold flex items-center gap-1">
+            <span className="text-green-400 font-bold flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
               Kasbon Lunas
             </span>

@@ -293,7 +293,7 @@ export const CsvImportExportModal: React.FC<CsvImportExportModalProps> = ({
               <div
                 className={`p-3 rounded-xl text-xs flex items-center gap-2 ${
                   importStatus.type === 'success'
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                    ? 'bg-green-500/20 text-green-300 border border-green-500/30'
                     : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                 }`}
               >

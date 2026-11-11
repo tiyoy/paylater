@@ -122,7 +122,7 @@ export const DebtorQrModal: React.FC<DebtorQrModalProps> = ({ isOpen, onClose, d
             <span className="text-[10px] text-slate-400 font-bold uppercase block">Sisa Hutang:</span>
             <span
               className={`text-base font-black font-mono ${
-                bal.netDebt > 0 ? 'text-amber-400' : 'text-emerald-400'
+                bal.netDebt > 0 ? 'text-amber-400' : 'text-green-400'
               }`}
             >
               {formatRupiah(bal.netDebt)}
@@ -235,8 +235,8 @@ export const DebtorQrModal: React.FC<DebtorQrModalProps> = ({ isOpen, onClose, d
           >
             {isCopied ? (
               <>
-                <Check className="w-4 h-4 text-emerald-400" />
-                <span className="text-emerald-400">Tersalin!</span>
+                <Check className="w-4 h-4 text-green-400" />
+                <span className="text-green-400">Tersalin!</span>
               </>
             ) : (
               <>

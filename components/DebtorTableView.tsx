@@ -85,7 +85,7 @@ export const DebtorTableView: React.FC<DebtorTableViewProps> = ({
                             ? bal.status === 'partial'
                               ? 'text-blue-400'
                               : 'text-amber-400'
-                            : 'text-emerald-400'
+                            : 'text-green-400'
                         }`}
                       >
                         {formatRupiah(bal.netDebt)}
@@ -99,7 +99,7 @@ export const DebtorTableView: React.FC<DebtorTableViewProps> = ({
                         Deposit
                       </span>
                     ) : bal.status === 'paid' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-green-500/10 border border-green-500/20 px-2 py-0.5 text-[10px] font-bold text-green-400">
                         <CheckCircle2 className="w-3 h-3" />
                         Lunas
                       </span>

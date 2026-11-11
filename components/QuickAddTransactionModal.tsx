@@ -244,7 +244,7 @@ export const QuickAddTransactionModal: React.FC<QuickAddTransactionModalProps> =
                 <button
                   type="button"
                   onClick={() => handleQuickAmount(-1)}
-                  className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-[11px] font-mono text-emerald-300 font-bold border border-emerald-500/30 transition"
+                  className="px-2 py-1 rounded-lg bg-green-500/20 hover:bg-green-500/30 text-[11px] font-mono text-green-300 font-bold border border-green-500/30 transition"
                 >
                   Lunas ({formatRupiah(bal.netDebt)})
                 </button>

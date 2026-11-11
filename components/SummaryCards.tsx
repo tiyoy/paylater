@@ -98,7 +98,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ analytics }) => {
             {analytics.totalDebtors} <span className="text-xs font-medium text-slate-400">Orang</span>
           </div>
           <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-400">
-            <span className="font-bold text-emerald-400">{analytics.settledDebtorCount} Lunas</span>
+            <span className="font-bold text-green-400">{analytics.settledDebtorCount} Lunas</span>
             <span>•</span>
             <span className="font-bold text-amber-400">{analytics.debtorWithDebtCount} Aktif</span>
           </div>

@@ -84,7 +84,7 @@ export const QuickPosView: React.FC<QuickPosViewProps> = ({ debtors, onAddQuickT
           </p>
         </div>
         {feedbackMsg && (
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-xs font-bold animate-pulse">
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/20 border border-green-500/30 text-green-400 text-xs font-bold animate-pulse">
             <Check className="w-3.5 h-3.5" />
             <span>{feedbackMsg}</span>
           </div>

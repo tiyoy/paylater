@@ -75,7 +75,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => onLayoutChange('cards')}
                 className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
                   layoutMode === 'cards'
-                    ? 'bg-emerald-600 text-slate-950 font-bold shadow-sm'
+                    ? 'theme-accent-fill font-bold shadow-sm'
                     : 'text-slate-400 hover:text-white'
                 }`}
                 title="Tampilan Kartu"
@@ -88,7 +88,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => onLayoutChange('table')}
                 className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
                   layoutMode === 'table'
-                    ? 'bg-emerald-600 text-slate-950 font-bold shadow-sm'
+                    ? 'theme-accent-fill font-bold shadow-sm'
                     : 'text-slate-400 hover:text-white'
                 }`}
                 title="Tampilan Tabel Spreadsheet"
@@ -101,7 +101,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => onLayoutChange('kanban')}
                 className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
                   layoutMode === 'kanban'
-                    ? 'bg-emerald-600 text-slate-950 font-bold shadow-sm'
+                    ? 'theme-accent-fill font-bold shadow-sm'
                     : 'text-slate-400 hover:text-white'
                 }`}
                 title="Tampilan Kanban Status"
@@ -114,7 +114,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => onLayoutChange('quick-pos')}
                 className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
                   layoutMode === 'quick-pos'
-                    ? 'bg-emerald-600 text-slate-950 font-bold shadow-sm'
+                    ? 'theme-accent-fill font-bold shadow-sm'
                     : 'text-slate-400 hover:text-white'
                 }`}
                 title="Mode Kasir POS Sentuh"
@@ -130,7 +130,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={onOpenSyncModal}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
                   syncState === 'synced'
-                    ? 'border-emerald-800/60 bg-emerald-950/30 text-emerald-400 hover:bg-emerald-900/40'
+                    ? 'border-green-800/60 bg-green-950/30 text-green-400 hover:bg-green-900/40'
                     : syncState === 'syncing'
                     ? 'border-blue-800/60 bg-blue-950/30 text-blue-400 animate-pulse'
                     : 'border-amber-800/60 bg-amber-950/30 text-amber-400'
@@ -138,7 +138,7 @@ export const Header: React.FC<HeaderProps> = ({
                 title="Status Sinkronisasi Awan & Google Firestore"
               >
                 {syncState === 'synced' ? (
-                  <CloudCheck className="w-4 h-4 text-emerald-400" />
+                  <CloudCheck className="w-4 h-4 text-green-400" />
                 ) : syncState === 'syncing' ? (
                   <Cloud className="w-4 h-4 text-blue-400 animate-spin" />
                 ) : (

@@ -526,7 +526,7 @@ export default function HomePage() {
                   setQuickTxDefaultType('charge');
                   setIsQuickTxOpen(true);
                 }}
-                className="flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2.5 text-xs font-bold shadow-lg shadow-emerald-500/25 transition cursor-pointer active:scale-95"
+                className="theme-accent-fill flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition cursor-pointer active:scale-95"
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
                 <span>+ Catat Kasbon / Hutang Baru</span>

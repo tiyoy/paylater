@@ -49,7 +49,7 @@ export const DebtorKanbanView: React.FC<DebtorKanbanViewProps> = ({
     {
       id: 'paid',
       title: 'Lunas',
-      color: 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10',
+      color: 'border-green-500/40 text-green-400 bg-green-500/10',
       list: paidList,
     },
   ];

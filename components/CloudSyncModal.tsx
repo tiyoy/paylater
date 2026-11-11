@@ -143,7 +143,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
               <span
                 className={`w-2 h-2 rounded-full ${
                   syncState === 'synced'
-                    ? 'bg-emerald-400 animate-pulse'
+                    ? 'bg-green-400 animate-pulse'
                     : syncState === 'syncing'
                     ? 'bg-blue-400 animate-spin'
                     : 'bg-amber-400'
@@ -166,7 +166,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
 
           <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-900">
             <span className="text-slate-400">Penyimpanan Lokal:</span>
-            <span className="font-bold text-emerald-400 flex items-center gap-1">
+            <span className="font-bold text-green-400 flex items-center gap-1">
               <HardDrive className="w-3.5 h-3.5" />
               Aktif (Offline-First / PWA)
             </span>
@@ -189,7 +189,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
         </p>
 
         {syncFeedback && (
-          <div className="mt-3 p-2.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-semibold text-center border border-emerald-500/30">
+          <div className="mt-3 p-2.5 rounded-lg bg-green-500/20 text-green-300 text-xs font-semibold text-center border border-green-500/30">
             {syncFeedback}
           </div>
         )}

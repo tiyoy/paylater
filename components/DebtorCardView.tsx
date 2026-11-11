@@ -100,7 +100,7 @@ export const DebtorCardView: React.FC<DebtorCardViewProps> = ({
                       SALDO DEPOSIT
                     </span>
                   ) : bal.status === 'paid' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-green-500/15 border border-green-500/30 px-2.5 py-0.5 text-[11px] font-bold text-green-400">
                       <CheckCircle className="w-3 h-3" />
                       LUNAS
                     </span>
@@ -134,7 +134,7 @@ export const DebtorCardView: React.FC<DebtorCardViewProps> = ({
                         ? isPartial
                           ? 'text-blue-400'
                           : 'text-amber-400'
-                        : 'text-emerald-400'
+                        : 'text-green-400'
                     }`}
                   >
                     {formatRupiah(bal.remainingDeposit > 0 ? bal.remainingDeposit : bal.netDebt)}
