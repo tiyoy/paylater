@@ -1,6 +1,7 @@
-'use client';
+"use client";
 
-import React from 'react';
+import React from "react";
+import Image from "next/image";
 import {
   CloudCheck,
   Cloud,
@@ -12,9 +13,9 @@ import {
   Sun,
   Moon,
   Monitor,
-} from 'lucide-react';
-import { LayoutMode, SyncState, ThemeMode, GoogleAccount } from '@/lib/types';
-import { PWAInstallButton } from './PWAInstallButton';
+} from "lucide-react";
+import { LayoutMode, SyncState, ThemeMode, GoogleAccount } from "@/lib/types";
+import { PWAInstallButton } from "./PWAInstallButton";
 
 interface HeaderProps {
   storeName?: string;
@@ -30,13 +31,13 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  storeName = 'PAYLATER',
-  ownerName = 'Buku Kasbon & Kantin',
+  storeName = "PAYLATER",
+  ownerName = "Buku Kasbon & Kantin",
   layoutMode,
   onLayoutChange,
   syncState,
   onOpenSyncModal,
-  themeMode = 'system',
+  themeMode = "system",
   onToggleThemeMode,
   googleUser,
   onOpenSettings,
@@ -48,7 +49,9 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Logo & Dynamic Store Name */}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="relative flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 shadow-md shadow-emerald-950/50">
-              <span className="font-mono text-sm sm:text-base font-black text-slate-950">PL</span>
+              <span className="font-mono text-sm sm:text-base font-black text-slate-950">
+                PL
+              </span>
               <div className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-slate-950 bg-amber-400" />
             </div>
 
@@ -72,11 +75,11 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Minimal Layout Switcher */}
             <div className="flex items-center gap-0.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-xs">
               <button
-                onClick={() => onLayoutChange('cards')}
+                onClick={() => onLayoutChange("cards")}
                 className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-                  layoutMode === 'cards'
-                    ? 'theme-accent-fill font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-white'
+                  layoutMode === "cards"
+                    ? "theme-accent-fill font-bold shadow-sm"
+                    : "text-slate-400 hover:text-white"
                 }`}
                 title="Tampilan Kartu"
               >
@@ -85,11 +88,11 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
 
               <button
-                onClick={() => onLayoutChange('table')}
+                onClick={() => onLayoutChange("table")}
                 className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-                  layoutMode === 'table'
-                    ? 'theme-accent-fill font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-white'
+                  layoutMode === "table"
+                    ? "theme-accent-fill font-bold shadow-sm"
+                    : "text-slate-400 hover:text-white"
                 }`}
                 title="Tampilan Tabel Spreadsheet"
               >
@@ -98,11 +101,11 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
 
               <button
-                onClick={() => onLayoutChange('kanban')}
+                onClick={() => onLayoutChange("kanban")}
                 className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-                  layoutMode === 'kanban'
-                    ? 'theme-accent-fill font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-white'
+                  layoutMode === "kanban"
+                    ? "theme-accent-fill font-bold shadow-sm"
+                    : "text-slate-400 hover:text-white"
                 }`}
                 title="Tampilan Kanban Status"
               >
@@ -111,11 +114,11 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
 
               <button
-                onClick={() => onLayoutChange('quick-pos')}
+                onClick={() => onLayoutChange("quick-pos")}
                 className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-                  layoutMode === 'quick-pos'
-                    ? 'theme-accent-fill font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-white'
+                  layoutMode === "quick-pos"
+                    ? "theme-accent-fill font-bold shadow-sm"
+                    : "text-slate-400 hover:text-white"
                 }`}
                 title="Mode Kasir POS Sentuh"
               >
@@ -124,28 +127,32 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-right gap-1.5 shrink-0">
               {/* Cloud Status Pill */}
               <button
                 onClick={onOpenSyncModal}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
-                  syncState === 'synced'
-                    ? 'border-green-800/60 bg-green-950/30 text-green-400 hover:bg-green-900/40'
-                    : syncState === 'syncing'
-                    ? 'border-blue-800/60 bg-blue-950/30 text-blue-400 animate-pulse'
-                    : 'border-amber-800/60 bg-amber-950/30 text-amber-400'
+                className={`flex items-right gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+                  syncState === "synced"
+                    ? "border-green-800/60 bg-green-950/30 text-green-400 hover:bg-green-900/40"
+                    : syncState === "syncing"
+                      ? "border-blue-800/60 bg-blue-950/30 text-blue-400 animate-pulse"
+                      : "border-amber-800/60 bg-amber-950/30 text-amber-400"
                 }`}
                 title="Status Sinkronisasi Awan & Google Firestore"
               >
-                {syncState === 'synced' ? (
+                {syncState === "synced" ? (
                   <CloudCheck className="w-4 h-4 text-green-400" />
-                ) : syncState === 'syncing' ? (
+                ) : syncState === "syncing" ? (
                   <Cloud className="w-4 h-4 text-blue-400 animate-spin" />
                 ) : (
                   <CloudAlert className="w-4 h-4 text-amber-400" />
                 )}
                 <span className="hidden sm:inline font-mono text-[11px]">
-                  {syncState === 'synced' ? 'Online' : syncState === 'syncing' ? 'Sync...' : 'Offline'}
+                  {syncState === "synced"
+                    ? "Online"
+                    : syncState === "syncing"
+                      ? "Sync..."
+                      : "Offline"}
                 </span>
               </button>
 
@@ -155,16 +162,16 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={onToggleThemeMode}
                   className="p-2 rounded-xl border border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white transition cursor-pointer shadow-sm"
                   title={`Tema saat ini: ${
-                    themeMode === 'system'
-                      ? 'Otomatis Sesuai Sistem'
-                      : themeMode === 'light'
-                      ? 'Mode Terang'
-                      : 'Mode Gelap'
+                    themeMode === "system"
+                      ? "Otomatis Sesuai Sistem"
+                      : themeMode === "light"
+                        ? "Mode Terang"
+                        : "Mode Gelap"
                   } (Klik untuk berganti)`}
                 >
-                  {themeMode === 'system' ? (
+                  {themeMode === "system" ? (
                     <Monitor className="w-4 h-4 text-emerald-400" />
-                  ) : themeMode === 'light' ? (
+                  ) : themeMode === "light" ? (
                     <Sun className="w-4 h-4 text-amber-400" />
                   ) : (
                     <Moon className="w-4 h-4 text-indigo-400" />
@@ -181,9 +188,11 @@ export const Header: React.FC<HeaderProps> = ({
                 title={`Akun: ${googleUser.name} (${googleUser.email})`}
               >
                 {googleUser.avatarUrl ? (
-                  <img
+                  <Image
                     src={googleUser.avatarUrl}
                     alt={googleUser.name}
+                    width={32}
+                    height={32}
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover"
                   />
