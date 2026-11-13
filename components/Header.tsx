@@ -71,12 +71,12 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Right: Clean & uncluttered status + layout switcher */}
-          <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:flex-nowrap sm:justify-end sm:gap-2 shrink-0">
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end shrink-0">
             {/* Minimal Layout Switcher */}
-            <div className="flex items-center gap-0.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-xs">
+            <div className="flex items-center gap-0.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-xs overflow-x-auto scrollbar-thin min-w-0">
               <button
                 onClick={() => onLayoutChange("cards")}
-                className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
+                className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
                   layoutMode === "cards"
                     ? "theme-accent-fill font-bold shadow-sm"
                     : "text-slate-400 hover:text-white"
@@ -89,7 +89,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               <button
                 onClick={() => onLayoutChange("table")}
-                className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
+                className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
                   layoutMode === "table"
                     ? "theme-accent-fill font-bold shadow-sm"
                     : "text-slate-400 hover:text-white"
@@ -102,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               <button
                 onClick={() => onLayoutChange("kanban")}
-                className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
+                className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
                   layoutMode === "kanban"
                     ? "theme-accent-fill font-bold shadow-sm"
                     : "text-slate-400 hover:text-white"
@@ -115,7 +115,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               <button
                 onClick={() => onLayoutChange("quick-pos")}
-                className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
+                className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
                   layoutMode === "quick-pos"
                     ? "theme-accent-fill font-bold shadow-sm"
                     : "text-slate-400 hover:text-white"
@@ -127,6 +127,7 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
 
+            {/* Status, Theme, Account, and PWA Install grouped on the right */}
             <div className="flex items-center gap-1.5 shrink-0">
               {/* Cloud Status Pill */}
               <button
@@ -178,34 +179,34 @@ export const Header: React.FC<HeaderProps> = ({
                   )}
                 </button>
               )}
+
+              {/* Google User Avatar if logged in */}
+              {googleUser && (
+                <button
+                  onClick={onOpenSettings}
+                  className="relative flex items-center justify-center h-8 w-8 rounded-full ring-2 ring-emerald-500/50 overflow-hidden hover:opacity-90 transition cursor-pointer"
+                  title={`Akun: ${googleUser.name} (${googleUser.email})`}
+                >
+                  {googleUser.avatarUrl ? (
+                    <Image
+                      src={googleUser.avatarUrl}
+                      alt={googleUser.name}
+                      width={32}
+                      height={32}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="h-full w-full bg-emerald-600 text-white font-bold flex items-center justify-center text-xs">
+                      {googleUser.name.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                </button>
+              )}
+
+              {/* PWA Install Button */}
+              <PWAInstallButton />
             </div>
-
-            {/* Google User Avatar if logged in */}
-            {googleUser && (
-              <button
-                onClick={onOpenSettings}
-                className="relative flex items-center justify-center h-8 w-8 rounded-full ring-2 ring-emerald-500/50 overflow-hidden hover:opacity-90 transition cursor-pointer"
-                title={`Akun: ${googleUser.name} (${googleUser.email})`}
-              >
-                {googleUser.avatarUrl ? (
-                  <Image
-                    src={googleUser.avatarUrl}
-                    alt={googleUser.name}
-                    width={32}
-                    height={32}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="h-full w-full bg-emerald-600 text-white font-bold flex items-center justify-center text-xs">
-                    {googleUser.name.charAt(0).toUpperCase()}
-                  </div>
-                )}
-              </button>
-            )}
-
-            {/* PWA Install Button */}
-            <PWAInstallButton />
           </div>
         </div>
       </div>

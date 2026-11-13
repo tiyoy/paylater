@@ -214,69 +214,71 @@ export const DebtorCardView: React.FC<DebtorCardViewProps> = ({
             </div>
 
             {/* Action Buttons Bar */}
-            <div className="p-3 bg-slate-950/60 border-t border-slate-800/80 flex items-center justify-between gap-1.5 text-xs">
-              <div className="flex items-center gap-1">
-                {/* Tambah Kasbon (+) */}
-                <button
-                  onClick={() => onAddTransaction(debtor, 'charge')}
-                  className="flex w-20 items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold transition cursor-pointer"
-                  title="Tambah kasbon / belanja"
-                >
-                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>Kasbon</span>
-                </button>
-
-                {/* Tambah Deposit (💰) */}
-                <button
-                  onClick={() => onAddTransaction(debtor, 'deposit')}
-                  className="flex w-20 items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-teal-300 font-semibold transition cursor-pointer"
-                  title="Setor deposit / saldo perorangan"
-                >
-                  <Wallet className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>Depo</span>
-                </button>
-
-                {/* Bayar / Cicil */}
-                {hasDebt && (
+            <div className="p-3 bg-slate-950/60 border-t border-slate-800/80 overflow-x-auto scrollbar-thin">
+              <div className="flex items-center justify-between gap-1.5 text-xs min-w-max sm:min-w-0 sm:w-full">
+                <div className="flex items-center gap-1 shrink-0">
+                  {/* Tambah Kasbon (+) */}
                   <button
-                    onClick={() => onPayTransaction(debtor)}
-                    className="flex w-20 items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold transition cursor-pointer"
-                    title="Bayar cicil atau lunas"
+                    onClick={() => onAddTransaction(debtor, 'charge')}
+                    className="flex w-20 items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold transition cursor-pointer shrink-0"
+                    title="Tambah kasbon / belanja"
                   >
-                    <Banknote className="w-3.5 h-3.5 stroke-[2.5]" />
-                    <span>Bayar</span>
+                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Kasbon</span>
                   </button>
-                )}
-              </div>
 
-              <div className="flex items-center gap-1">
-                {/* QR Code Tagihan */}
-                <button
-                  onClick={() => onShowQr(debtor)}
-                  className="p-1.5 rounded-lg text-teal-400 hover:bg-teal-950/50 hover:text-teal-300 transition cursor-pointer"
-                  title="Lihat / Bagikan QR Code Tagihan"
-                >
-                  <QrCode className="w-4 h-4" />
-                </button>
+                  {/* Tambah Deposit (💰) */}
+                  <button
+                    onClick={() => onAddTransaction(debtor, 'deposit')}
+                    className="flex w-20 items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-teal-300 font-semibold transition cursor-pointer shrink-0"
+                    title="Setor deposit / saldo perorangan"
+                  >
+                    <Wallet className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Depo</span>
+                  </button>
 
-                {/* WA Share */}
-                <button
-                  onClick={() => shareToWhatsApp(debtor)}
-                  className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-950/50 hover:text-emerald-300 transition cursor-pointer"
-                  title="Kirim rincian tagihan via WhatsApp"
-                >
-                  <Share2 className="w-4 h-4" />
-                </button>
+                  {/* Bayar / Cicil */}
+                  {hasDebt && (
+                    <button
+                      onClick={() => onPayTransaction(debtor)}
+                      className="flex w-20 items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold transition cursor-pointer shrink-0"
+                      title="Bayar cicil atau lunas"
+                    >
+                      <Banknote className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <span>Bayar</span>
+                    </button>
+                  )}
+                </div>
 
-                {/* View Detail Modal */}
-                <button
-                  onClick={() => onSelectDebtor(debtor)}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition cursor-pointer"
-                  title="Lihat rincian lengkap & riwayat"
-                >
-                  <span>Detail</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0 sm:ml-auto">
+                  {/* QR Code Tagihan */}
+                  <button
+                    onClick={() => onShowQr(debtor)}
+                    className="p-1.5 rounded-lg text-teal-400 hover:bg-teal-950/50 hover:text-teal-300 transition cursor-pointer shrink-0"
+                    title="Lihat / Bagikan QR Code Tagihan"
+                  >
+                    <QrCode className="w-4 h-4" />
+                  </button>
+
+                  {/* WA Share */}
+                  <button
+                    onClick={() => shareToWhatsApp(debtor)}
+                    className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-950/50 hover:text-emerald-300 transition cursor-pointer shrink-0"
+                    title="Kirim rincian tagihan via WhatsApp"
+                  >
+                    <Share2 className="w-4 h-4" />
+                  </button>
+
+                  {/* View Detail Modal */}
+                  <button
+                    onClick={() => onSelectDebtor(debtor)}
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition cursor-pointer shrink-0"
+                    title="Lihat rincian lengkap & riwayat"
+                  >
+                    <span>Detail</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
