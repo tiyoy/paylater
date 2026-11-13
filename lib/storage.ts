@@ -240,6 +240,32 @@ export async function unlockVault(passphrase: string): Promise<{ success: boolea
 }
 
 /**
+ * Returns true if E2EE vault is configured (passphrase set) on this device
+ */
+export function isE2EEEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem(E2EE_SETTINGS_KEY) === 'true';
+}
+
+/**
+ * Verifies a passphrase against the stored encrypted vault without mutating data
+ */
+export async function verifyE2EEPassphrase(passphrase: string): Promise<boolean> {
+  if (typeof window === 'undefined' || !passphrase) return false;
+  const encryptedRaw = localStorage.getItem(E2EE_STORAGE_KEY);
+  if (!encryptedRaw) return false;
+
+  try {
+    const payload = JSON.parse(encryptedRaw) as EncryptedPayload;
+    await decryptData<Debtor[]>(payload, passphrase);
+    sessionPassphrase = passphrase;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Reset data back to initial seed data from photo
  */
 export function resetToSeedData(): Debtor[] {

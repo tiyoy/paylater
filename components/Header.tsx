@@ -127,11 +127,11 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             </div>
 
-            <div className="flex items-right gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               {/* Cloud Status Pill */}
               <button
                 onClick={onOpenSyncModal}
-                className={`flex items-right gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
                   syncState === "synced"
                     ? "border-green-800/60 bg-green-950/30 text-green-400 hover:bg-green-900/40"
                     : syncState === "syncing"

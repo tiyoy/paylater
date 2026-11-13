@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { Download, Smartphone, X, CheckCircle } from 'lucide-react';
-import { usePWAInstall } from '@/hooks/usePWAInstall';
+import React, { useState } from "react";
+import { Download, Smartphone, X, CheckCircle } from "lucide-react";
+import { usePWAInstall } from "@/hooks/usePWAInstall";
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -21,11 +21,11 @@ export const PWAInstallButton: React.FC = () => {
     return (
       <button
         onClick={install}
-        className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 px-3 py-1.5 text-xs font-semibold text-slate-950 shadow-md transition cursor-pointer"
-        title="Pasang aplikasi ke layar utama HP atau desktop"
+        aria-label="Pasang App (PWA)"
+        className="flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 p-2 text-slate-950 shadow-md transition cursor-pointer"
+        title="Pasang App (PWA)"
       >
-        <Download className="w-3.5 h-3.5 stroke-[2.5]" />
-        <span>Pasang App (PWA)</span>
+        <Download className="w-4 h-4 stroke-[2.5]" />
       </button>
     );
   }
@@ -39,7 +39,7 @@ export const PWAInstallButton: React.FC = () => {
           title="Pasang di iPhone / iPad"
         >
           <Smartphone className="w-3.5 h-3.5" />
-          <span>Pasang di iOS</span>
+          <span>Pasang App</span>
         </button>
 
         {showIOSGuide && (
@@ -48,7 +48,7 @@ export const PWAInstallButton: React.FC = () => {
               <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
                   <Smartphone className="w-4 h-4 text-emerald-400" />
-                  Pasang di iPhone / iPad
+                  Pasang di Device Anda
                 </h3>
                 <button
                   onClick={() => setShowIOSGuide(false)}
@@ -63,7 +63,8 @@ export const PWAInstallButton: React.FC = () => {
                     1
                   </span>
                   <p>
-                    Tekan tombol <strong>Bagikan (Share)</strong> di bilah bawah browser Safari.
+                    Tekan tombol <strong>Bagikan (Share)</strong> di bilah bawah
+                    browser Kesayangan Anda.
                   </p>
                 </div>
                 <div className="flex items-start gap-3">
@@ -71,14 +72,17 @@ export const PWAInstallButton: React.FC = () => {
                     2
                   </span>
                   <p>
-                    Gulir ke bawah lalu pilih opsi <strong>Tambah ke Layar Utama (Add to Home Screen)</strong>.
+                    Gulir ke bawah lalu pilih opsi{" "}
+                    <strong>Tambah ke Layar Utama (Add to Home Screen)</strong>.
                   </p>
                 </div>
                 <div className="flex items-start gap-3">
                   <span className="flex-shrink-0 w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs">
                     3
                   </span>
-                  <p>Aplikasi PayLater siap digunakan secara offline kapan saja!</p>
+                  <p>
+                    Aplikasi PayLater siap digunakan secara offline kapan saja!
+                  </p>
                 </div>
               </div>
               <button

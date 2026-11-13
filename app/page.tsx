@@ -37,6 +37,7 @@ import {
   applyAppSettingsToDOM,
   initSystemThemeWatcher,
   clearAllData,
+  verifyE2EEPassphrase,
   DEFAULT_APP_SETTINGS,
 } from '@/lib/storage';
 import { subscribeToAuthChanges } from '@/lib/firebase';
@@ -448,17 +449,10 @@ export default function HomePage() {
 
   // Reset to original note data
   const handleResetSeedData = () => {
-    if (
-      confirm(
-        'Muat ulang data contoh persis seperti di gambar foto (Mas Erik, Kang Awan, Kopet, Tania, Jeje, dll)? Data lokal akan diperbarui.'
-      )
-    ) {
-      const initial = resetToSeedData();
-      persistChanges(initial);
-      setIsE2EE(false);
-      setIsLocked(false);
-      alert('Data catatan berhasil dimuat ulang!');
-    }
+    const initial = resetToSeedData();
+    persistChanges(initial);
+    setIsE2EE(false);
+    setIsLocked(false);
   };
 
   const handleSaveSettings = (newSettings: AppSettings) => {
@@ -469,6 +463,8 @@ export default function HomePage() {
   const handleClearAllData = () => {
     const empty = clearAllData();
     persistChanges(empty);
+    setIsE2EE(false);
+    setIsLocked(false);
   };
 
 
@@ -687,6 +683,8 @@ export default function HomePage() {
             }}
             onDeleteDebtor={handleDeleteDebtor}
             onShowQr={(d) => setSelectedDebtorForQr(d)}
+            requirePassword={isE2EE}
+            onVerifyE2EE={verifyE2EEPassphrase}
           />
         )}
 
@@ -802,6 +800,8 @@ export default function HomePage() {
         }}
         onDeleteDebtor={handleDeleteDebtor}
         onSettleFull={handleSettleFull}
+        requirePassword={isE2EE}
+        onVerifyE2EE={verifyE2EEPassphrase}
       />
 
       <AnalyticsDashboard
@@ -971,6 +971,8 @@ export default function HomePage() {
           });
         }}
         syncState={syncState}
+        requirePassword={isE2EE}
+        onVerifyE2EE={verifyE2EEPassphrase}
       />
     </div>
   );

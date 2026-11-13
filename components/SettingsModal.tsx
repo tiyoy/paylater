@@ -33,6 +33,7 @@ import {
   logOutFromGoogle,
 } from '@/lib/firebase';
 import { restoreFromCloud } from '@/lib/storage';
+import { ConfirmActionModal } from '@/components/ConfirmActionModal';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -45,6 +46,8 @@ interface SettingsModalProps {
   onClearAllData: () => void;
   onTriggerCloudSync: () => void;
   syncState: string;
+  requirePassword?: boolean;
+  onVerifyE2EE?: (passphrase: string) => Promise<boolean>;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -58,6 +61,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClearAllData,
   onTriggerCloudSync,
   syncState,
+  requirePassword = false,
+  onVerifyE2EE,
 }) => {
   const [storeName, setStoreName] = useState(settings.storeName);
   const [ownerName, setOwnerName] = useState(settings.ownerName);
@@ -76,7 +81,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [activeTab, setActiveTab] = useState<'general' | 'theme' | 'google' | 'fonts' | 'data'>(
     'general'
   );
-  const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [pendingReset, setPendingReset] = useState<'seed' | 'clear' | null>(null);
   const [saveToast, setSaveToast] = useState(false);
 
   if (!isOpen) return null;
@@ -846,62 +851,64 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 <div className="space-y-2">
                   <button
-                    onClick={() => {
-                      if (
-                        confirm(
-                          'Muat ulang seluruh data contoh persis seperti catatan tulisan tangan di gambar foto?'
-                        )
-                      ) {
-                        onResetSeedData();
-                        alert('✅ Data berhasil dimuat ulang sesuai gambar foto catatan kasbon!');
-                        onClose();
-                      }
-                    }}
+                    onClick={() => setPendingReset('seed')}
                     className="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-bold transition cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4 stroke-[2.5]" />
                     <span>Muat Ulang Data Asli Catatan Gambar Foto</span>
                   </button>
 
-                  {!showClearConfirm ? (
-                    <button
-                      onClick={() => setShowClearConfirm(true)}
-                      className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl text-rose-400 hover:bg-rose-950/30 text-xs font-semibold transition cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Kosongkan Seluruh Database</span>
-                    </button>
-                  ) : (
-                    <div className="p-3 rounded-xl bg-rose-950/30 border border-rose-800/50 space-y-2">
-                      <p className="text-xs text-rose-300">
-                        ⚠️ Yakin ingin menghapus semua debitur dan kasbon?
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => {
-                            onClearAllData();
-                            setShowClearConfirm(false);
-                            onClose();
-                          }}
-                          className="flex-1 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold"
-                        >
-                          Ya, Hapus Semua
-                        </button>
-                        <button
-                          onClick={() => setShowClearConfirm(false)}
-                          className="flex-1 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-medium"
-                        >
-                          Batal
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                  <button
+                    onClick={() => setPendingReset('clear')}
+                    className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl text-rose-400 hover:bg-rose-950/30 text-xs font-semibold transition cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Kosongkan Seluruh Database</span>
+                  </button>
                 </div>
               </div>
             </div>
           )}
         </div>
       </div>
+
+      {/* Confirmation Popup Modal */}
+      <ConfirmActionModal
+        isOpen={!!pendingReset}
+        title={
+          pendingReset === 'clear'
+            ? 'Kosongkan Seluruh Database?'
+            : 'Muat Ulang Data Asli Catatan Gambar Foto?'
+        }
+        description={
+          pendingReset === 'clear' ? (
+            <>
+              Seluruh{' '}
+              <strong className="text-white">{debtors.length} debitur</strong> beserta riwayat
+              kasbon dan piutangnya akan dihapus permanen dari perangkat ini. Tindakan ini tidak
+              dapat dibatalkan.
+            </>
+          ) : (
+            <>
+              Seluruh data kasbon saat ini akan diganti dengan data contoh bawaan aplikasi (Mas
+              Erik, Kang Awan, Kopet, Tania, Jeje, dll). Data lokal saat ini akan tertimpa.
+            </>
+          )
+        }
+        confirmLabel={pendingReset === 'clear' ? 'Ya, Hapus Semua' : 'Ya, Muat Ulang'}
+        requirePassword={requirePassword}
+        onVerifyE2EE={onVerifyE2EE}
+        onCancel={() => setPendingReset(null)}
+        onConfirm={() => {
+          if (pendingReset === 'clear') {
+            onClearAllData();
+          } else if (pendingReset === 'seed') {
+            onResetSeedData();
+          }
+          setPendingReset(null);
+          onClose();
+        }}
+      />
     </div>
   );
 };

@@ -20,13 +20,13 @@ import {
   Check,
   Wallet,
   ExternalLink,
-  AlertTriangle,
 } from 'lucide-react';
 import { Debtor, Transaction } from '@/lib/types';
 import { calculateDebtorBalance, CATEGORY_META } from '@/lib/calculations';
 import { formatRupiah } from '@/lib/parser';
 import { shareToWhatsApp, generateWhatsAppMessage, getWhatsAppDirectLink } from '@/lib/export';
 import { generateQRCodeDataURL, getDebtorShareURL } from '@/lib/qrcode';
+import { ConfirmActionModal } from '@/components/ConfirmActionModal';
 
 interface DebtorDetailModalProps {
   isOpen: boolean;
@@ -39,6 +39,8 @@ interface DebtorDetailModalProps {
   onEditDebtor?: (debtor: Debtor) => void;
   onDeleteDebtor?: (debtorId: string) => void;
   onSettleFull: (debtor: Debtor) => void;
+  requirePassword?: boolean;
+  onVerifyE2EE?: (passphrase: string) => Promise<boolean>;
 }
 
 export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
@@ -52,6 +54,8 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
   onEditDebtor,
   onDeleteDebtor,
   onSettleFull,
+  requirePassword = false,
+  onVerifyE2EE,
 }) => {
   const [activeTab, setActiveTab] = useState<'transactions' | 'whatsapp' | 'receipt' | 'qrcode'>('transactions');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -642,72 +646,49 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
       </div>
 
       {/* Confirmation Popup Modal */}
-      {confirmDelete && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-5 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex-shrink-0">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="text-sm font-bold text-white">
-                  {confirmDelete.type === 'debtor'
-                    ? 'Hapus Data Debitur?'
-                    : 'Hapus Transaksi Ini?'}
-                </h3>
-                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  {confirmDelete.type === 'debtor' ? (
-                    <>
-                      Apakah Anda yakin ingin menghapus debitur{' '}
-                      <strong className="text-white">{debtor.name}</strong> beserta seluruh{' '}
-                      <strong className="text-white">{debtor.transactions.length} transaksi</strong>{' '}
-                      di dalamnya? Tindakan ini tidak dapat dibatalkan.
-                    </>
-                  ) : (
-                    <>
-                      Apakah Anda yakin ingin menghapus catatan transaksi{' '}
-                      <strong className="text-white">{confirmDelete.transaction.description}</strong>{' '}
-                      senilai{' '}
-                      <strong className="text-rose-300 font-mono">
-                        {formatRupiah(confirmDelete.transaction.amount)}
-                      </strong>
-                      ?
-                    </>
-                  )}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5 flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (confirmDelete.type === 'debtor') {
-                    onDeleteDebtor?.(debtor.id);
-                    setConfirmDelete(null);
-                  } else {
-                    onDeleteTransaction(debtor.id, confirmDelete.transaction.id);
-                    setConfirmDelete(null);
-                  }
-                }}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white shadow-md transition cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>
-                  {confirmDelete.type === 'debtor' ? 'Ya, Hapus Debitur' : 'Ya, Hapus Transaksi'}
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmActionModal
+        isOpen={!!confirmDelete}
+        title={
+          confirmDelete?.type === 'debtor'
+            ? 'Hapus Data Debitur?'
+            : 'Hapus Transaksi Ini?'
+        }
+        description={
+          confirmDelete?.type === 'debtor' ? (
+            <>
+              Apakah Anda yakin ingin menghapus debitur{' '}
+              <strong className="text-white">{debtor.name}</strong> beserta seluruh{' '}
+              <strong className="text-white">{debtor.transactions.length} transaksi</strong>{' '}
+              di dalamnya? Tindakan ini tidak dapat dibatalkan.
+            </>
+          ) : (
+            <>
+              Apakah Anda yakin ingin menghapus catatan transaksi{' '}
+              <strong className="text-white">{confirmDelete?.transaction?.description}</strong>{' '}
+              senilai{' '}
+              <strong className="text-rose-300 font-mono">
+                {formatRupiah(confirmDelete?.transaction?.amount ?? 0)}
+              </strong>
+              ?
+            </>
+          )
+        }
+        confirmLabel={
+          confirmDelete?.type === 'debtor' ? 'Ya, Hapus Debitur' : 'Ya, Hapus Transaksi'
+        }
+        requirePassword={requirePassword}
+        onVerifyE2EE={onVerifyE2EE}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          if (!confirmDelete) return;
+          if (confirmDelete.type === 'debtor') {
+            onDeleteDebtor?.(debtor.id);
+          } else {
+            onDeleteTransaction(debtor.id, confirmDelete.transaction.id);
+          }
+          setConfirmDelete(null);
+        }}
+      />
     </div>
   );
 };
