@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { Plus, Banknote, Share2, Eye, Trash2, CheckCircle2, AlertCircle, QrCode, Wallet } from 'lucide-react';
+import React, { useState } from 'react';
+import { Plus, Banknote, Share2, Eye, Trash2, CheckCircle2, AlertCircle, QrCode, Wallet, AlertTriangle } from 'lucide-react';
 import { Debtor } from '@/lib/types';
 import { calculateDebtorBalance } from '@/lib/calculations';
 import { formatRupiah } from '@/lib/parser';
@@ -24,6 +24,8 @@ export const DebtorTableView: React.FC<DebtorTableViewProps> = ({
   onDeleteDebtor,
   onShowQr,
 }) => {
+  const [debtorToDelete, setDebtorToDelete] = useState<Debtor | null>(null);
+
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 shadow-xl backdrop-blur-md">
       <div className="overflow-x-auto scrollbar-thin">
@@ -162,11 +164,7 @@ export const DebtorTableView: React.FC<DebtorTableViewProps> = ({
                         <Eye className="w-3.5 h-3.5" />
                       </button>
                       <button
-                        onClick={() => {
-                          if (confirm(`Hapus data ${debtor.name}?`)) {
-                            onDeleteDebtor(debtor.id);
-                          }
-                        }}
+                        onClick={() => setDebtorToDelete(debtor)}
                         className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-950/30 transition cursor-pointer"
                         title="Hapus"
                       >
@@ -180,6 +178,49 @@ export const DebtorTableView: React.FC<DebtorTableViewProps> = ({
           </tbody>
         </table>
       </div>
+
+      {/* Confirmation Popup Modal */}
+      {debtorToDelete && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-5 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex-shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-sm font-bold text-white">Hapus Data Debitur?</h3>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Apakah Anda yakin ingin menghapus debitur{' '}
+                  <strong className="text-white">{debtorToDelete.name}</strong> beserta seluruh{' '}
+                  <strong className="text-white">{debtorToDelete.transactions.length} transaksi</strong>{' '}
+                  di dalamnya? Tindakan ini tidak dapat dibatalkan.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setDebtorToDelete(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteDebtor(debtorToDelete.id);
+                  setDebtorToDelete(null);
+                }}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white shadow-md transition cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Ya, Hapus Debitur</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

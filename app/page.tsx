@@ -22,7 +22,7 @@ import { QuickActionModal } from '@/components/QuickActionModal';
 import { RankingModal } from '@/components/RankingModal';
 import { SettingsModal } from '@/components/SettingsModal';
 
-import { Debtor, LayoutMode, FilterStatus, SortOption, SyncState, TransactionCategory, AppSettings, ThemeMode } from '@/lib/types';
+import { Debtor, Transaction, LayoutMode, FilterStatus, SortOption, SyncState, TransactionCategory, AppSettings, ThemeMode } from '@/lib/types';
 import {
   loadInitialData,
   saveDebtorsLocally,
@@ -76,6 +76,7 @@ export default function HomePage() {
   const [isQuickTxOpen, setIsQuickTxOpen] = useState(false);
   const [quickTxDebtorId, setQuickTxDebtorId] = useState<string | undefined>();
   const [quickTxDefaultType, setQuickTxDefaultType] = useState<'charge' | 'payment' | 'deposit'>('charge');
+  const [transactionToEdit, setTransactionToEdit] = useState<Transaction | null>(null);
   const [selectedDebtorForDetail, setSelectedDebtorForDetail] = useState<Debtor | null>(null);
   const [selectedDebtorForQr, setSelectedDebtorForQr] = useState<Debtor | null>(null);
   const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
@@ -329,6 +330,88 @@ export default function HomePage() {
         fireConfetti();
       }
     }
+  };
+
+  const handleEditTransaction = (
+    debtorId: string,
+    transactionId: string,
+    txData: {
+      description: string;
+      expression?: string;
+      amount: number;
+      type: 'charge' | 'payment' | 'deposit';
+      category: TransactionCategory;
+      dayLabel?: string;
+      date?: string;
+    }
+  ) => {
+    const updated = debtors.map((deb) => {
+      const hasTx = deb.transactions.some((t) => t.id === transactionId);
+
+      if (deb.id === debtorId && hasTx) {
+        const newTransactions = deb.transactions.map((t) =>
+          t.id === transactionId
+            ? {
+                ...t,
+                date: txData.date || t.date,
+                dayLabel: txData.dayLabel,
+                description: txData.description,
+                expression: txData.expression,
+                amount: txData.amount,
+                type: txData.type,
+                category: txData.category,
+              }
+            : t
+        );
+        const tempDebtor = { ...deb, transactions: newTransactions };
+        const bal = calculateDebtorBalance(tempDebtor);
+        return {
+          ...deb,
+          transactions: newTransactions,
+          status: bal.status,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+
+      if (deb.id !== debtorId && hasTx) {
+        const newTransactions = deb.transactions.filter((t) => t.id !== transactionId);
+        const tempDebtor = { ...deb, transactions: newTransactions };
+        const bal = calculateDebtorBalance(tempDebtor);
+        return {
+          ...deb,
+          transactions: newTransactions,
+          status: bal.status,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+
+      if (deb.id === debtorId && !hasTx) {
+        const movedTx: Transaction = {
+          id: transactionId,
+          date: txData.date || new Date().toISOString().split('T')[0],
+          dayLabel: txData.dayLabel,
+          description: txData.description,
+          expression: txData.expression,
+          amount: txData.amount,
+          type: txData.type,
+          category: txData.category,
+        };
+        const newTransactions = [...deb.transactions, movedTx];
+        const tempDebtor = { ...deb, transactions: newTransactions };
+        const bal = calculateDebtorBalance(tempDebtor);
+        return {
+          ...deb,
+          transactions: newTransactions,
+          status: bal.status,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+
+      return deb;
+    });
+
+    persistChanges(updated);
+    setTransactionToEdit(null);
   };
 
   const handleDeleteTransaction = (debtorId: string, transactionId: string) => {
@@ -665,20 +748,29 @@ export default function HomePage() {
 
       {/* Modals */}
       <DebtorInputModal
+        key={`${debtorToEdit?.id || 'new'}-${isAddDebtorOpen}`}
         isOpen={isAddDebtorOpen}
-        onClose={() => setIsAddDebtorOpen(false)}
+        onClose={() => {
+          setIsAddDebtorOpen(false);
+          setDebtorToEdit(null);
+        }}
         onSave={handleSaveDebtor}
         debtorToEdit={debtorToEdit}
       />
 
       <QuickAddTransactionModal
-        key={`${quickTxDebtorId || 'none'}-${quickTxDefaultType}-${isQuickTxOpen}`}
+        key={`${quickTxDebtorId || 'none'}-${quickTxDefaultType}-${transactionToEdit?.id || 'new'}-${isQuickTxOpen}`}
         isOpen={isQuickTxOpen}
-        onClose={() => setIsQuickTxOpen(false)}
+        onClose={() => {
+          setIsQuickTxOpen(false);
+          setTransactionToEdit(null);
+        }}
         debtors={debtors}
         defaultDebtorId={quickTxDebtorId}
         defaultType={quickTxDefaultType}
+        transactionToEdit={transactionToEdit}
         onSaveTransaction={handleSaveTransaction}
+        onEditTransaction={handleEditTransaction}
       />
 
       <DebtorDetailModal
@@ -686,16 +778,29 @@ export default function HomePage() {
         onClose={() => setSelectedDebtorForDetail(null)}
         debtor={selectedDebtorForDetail}
         onAddTransaction={(d, type) => {
+          setTransactionToEdit(null);
           setQuickTxDebtorId(d.id);
           setQuickTxDefaultType(type || 'charge');
           setIsQuickTxOpen(true);
         }}
         onPayTransaction={(d) => {
+          setTransactionToEdit(null);
           setQuickTxDebtorId(d.id);
           setQuickTxDefaultType('payment');
           setIsQuickTxOpen(true);
         }}
+        onEditTransaction={(d, tx) => {
+          setTransactionToEdit(tx);
+          setQuickTxDebtorId(d.id);
+          setQuickTxDefaultType(tx.type);
+          setIsQuickTxOpen(true);
+        }}
         onDeleteTransaction={handleDeleteTransaction}
+        onEditDebtor={(d) => {
+          setDebtorToEdit(d);
+          setIsAddDebtorOpen(true);
+        }}
+        onDeleteDebtor={handleDeleteDebtor}
         onSettleFull={handleSettleFull}
       />
 

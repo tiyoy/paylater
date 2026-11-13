@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Plus, Banknote, Sparkles, Calendar, Tag, Wallet } from 'lucide-react';
-import { Debtor, TransactionCategory } from '@/lib/types';
+import { X, Plus, Banknote, Sparkles, Calendar, Tag, Wallet, Pencil } from 'lucide-react';
+import { Debtor, Transaction, TransactionCategory } from '@/lib/types';
 import { parseExpression, formatRupiah } from '@/lib/parser';
 import { calculateDebtorBalance } from '@/lib/calculations';
 
@@ -12,8 +12,22 @@ interface QuickAddTransactionModalProps {
   debtors: Debtor[];
   defaultDebtorId?: string;
   defaultType?: 'charge' | 'payment' | 'deposit';
+  transactionToEdit?: Transaction | null;
   onSaveTransaction: (
     debtorId: string,
+    transaction: {
+      description: string;
+      expression?: string;
+      amount: number;
+      type: 'charge' | 'payment' | 'deposit';
+      category: TransactionCategory;
+      dayLabel?: string;
+      date?: string;
+    }
+  ) => void;
+  onEditTransaction?: (
+    debtorId: string,
+    transactionId: string,
     transaction: {
       description: string;
       expression?: string;
@@ -32,14 +46,32 @@ export const QuickAddTransactionModal: React.FC<QuickAddTransactionModalProps> =
   debtors,
   defaultDebtorId,
   defaultType = 'charge',
+  transactionToEdit,
   onSaveTransaction,
+  onEditTransaction,
 }) => {
   const [selectedDebtorId, setSelectedDebtorId] = useState(defaultDebtorId || debtors[0]?.id || '');
-  const [txType, setTxType] = useState<'charge' | 'payment' | 'deposit'>(defaultType);
-  const [inputExpression, setInputExpression] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<TransactionCategory>('food');
-  const [dayLabel, setDayLabel] = useState('');
+  const [txType, setTxType] = useState<'charge' | 'payment' | 'deposit'>(
+    transactionToEdit?.type || defaultType
+  );
+  const [inputExpression, setInputExpression] = useState(
+    transactionToEdit
+      ? transactionToEdit.expression ||
+          (transactionToEdit.amount % 1000 === 0
+            ? `${transactionToEdit.amount / 1000}rb`
+            : String(transactionToEdit.amount))
+      : ''
+  );
+  const [description, setDescription] = useState(transactionToEdit?.description || '');
+  const [category, setCategory] = useState<TransactionCategory>(
+    transactionToEdit &&
+      transactionToEdit.category !== 'payment' &&
+      transactionToEdit.category !== 'deposit'
+      ? transactionToEdit.category
+      : 'food'
+  );
+  const [isCategoryManuallySet, setIsCategoryManuallySet] = useState(!!transactionToEdit);
+  const [dayLabel, setDayLabel] = useState(transactionToEdit?.dayLabel || '');
 
   if (!isOpen) return null;
 
@@ -54,7 +86,9 @@ export const QuickAddTransactionModal: React.FC<QuickAddTransactionModalProps> =
         ? parsed.totalPayment > 0
           ? parsed.totalPayment
           : parsed.totalCharge
-        : parsed.totalCharge
+        : parsed.totalCharge > 0
+        ? parsed.totalCharge
+        : parsed.totalPayment
       : 0;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -76,15 +110,32 @@ export const QuickAddTransactionModal: React.FC<QuickAddTransactionModalProps> =
         ? 'Pembayaran Kasbon'
         : 'Kasbon Kantin');
 
-    onSaveTransaction(selectedDebtorId, {
+    const resolvedCategory: TransactionCategory =
+      txType === 'deposit'
+        ? 'deposit'
+        : txType === 'payment'
+        ? 'payment'
+        : isCategoryManuallySet
+        ? category
+        : parsed?.items[0]?.category && parsed.items[0].category !== 'other'
+        ? parsed.items[0].category
+        : category;
+
+    const txPayload = {
       description: finalDesc,
       expression: inputExpression.trim() || undefined,
       amount: calculatedAmount,
       type: txType,
-      category: txType === 'deposit' ? 'deposit' : txType === 'payment' ? 'payment' : (parsed?.items[0]?.category || category),
+      category: resolvedCategory,
       dayLabel: dayLabel.trim() || undefined,
-      date: new Date().toISOString().split('T')[0],
-    });
+      date: transactionToEdit?.date || new Date().toISOString().split('T')[0],
+    };
+
+    if (transactionToEdit && onEditTransaction) {
+      onEditTransaction(selectedDebtorId, transactionToEdit.id, txPayload);
+    } else {
+      onSaveTransaction(selectedDebtorId, txPayload);
+    }
 
     // Reset and close
     setInputExpression('');
@@ -116,7 +167,9 @@ export const QuickAddTransactionModal: React.FC<QuickAddTransactionModalProps> =
                   : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
               }`}
             >
-              {txType === 'deposit' ? (
+              {transactionToEdit ? (
+                <Pencil className="w-5 h-5" />
+              ) : txType === 'deposit' ? (
                 <Wallet className="w-5 h-5" />
               ) : txType === 'charge' ? (
                 <Plus className="w-5 h-5" />
@@ -126,14 +179,18 @@ export const QuickAddTransactionModal: React.FC<QuickAddTransactionModalProps> =
             </div>
             <div>
               <h3 className="text-base font-bold text-white">
-                {txType === 'deposit'
+                {transactionToEdit
+                  ? 'Edit Transaksi'
+                  : txType === 'deposit'
                   ? 'Deposit / Saldo Perorangan'
                   : txType === 'charge'
                   ? 'Tambah Kasbon / Hutang'
                   : 'Catat Pembayaran / Cicil'}
               </h3>
               <p className="text-xs text-slate-400">
-                {txType === 'deposit'
+                {transactionToEdit
+                  ? 'Perbarui nominal, notasi, atau keterangan transaksi'
+                  : txType === 'deposit'
                   ? 'Setor saldo uang di muka untuk kantin'
                   : 'Kalkulator otomatis & notasi cepat'}
               </p>
@@ -313,7 +370,10 @@ export const QuickAddTransactionModal: React.FC<QuickAddTransactionModalProps> =
                     <button
                       type="button"
                       key={cat}
-                      onClick={() => setCategory(cat)}
+                      onClick={() => {
+                        setCategory(cat);
+                        setIsCategoryManuallySet(true);
+                      }}
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize transition ${
                         category === cat
                           ? 'bg-emerald-500 text-slate-950'
@@ -354,7 +414,9 @@ export const QuickAddTransactionModal: React.FC<QuickAddTransactionModalProps> =
                   : 'bg-emerald-500 hover:bg-emerald-400'
               }`}
             >
-              {txType === 'deposit'
+              {transactionToEdit
+                ? 'Simpan Perubahan'
+                : txType === 'deposit'
                 ? 'Simpan Saldo Deposit'
                 : txType === 'charge'
                 ? 'Simpan Kasbon'
