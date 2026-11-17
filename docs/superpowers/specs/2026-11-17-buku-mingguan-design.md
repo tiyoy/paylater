@@ -124,7 +124,7 @@ State `period: PeriodSelection` (default `'all'`). Aturan penyaringan daftar deb
 - `'all'`: perilaku saat ini tidak berubah (semua debitur, filter status/min-amount/search tetap berlaku di atasnya).
 - `'current'`: tampilkan debitur yang **(a)** punya ≥1 transaksi ber tanggal dalam minggu berjalan, **atau (b)** masih punya `netDebt > 0` (utang dibawa tetap terlihat).
 - `'previous'` / `custom`: hanya debitur yang punya ≥1 transaksi pada rentang minggu tersebut.
-- Kartu debitur (`DebtorCardView` & tabel) menerima statistik aktivitas periode opsional: `periodCharge`, `periodPayment` per debitur, ditampilkan sebagai baris kecil "Minggu ini: kasbon X · bayar Y" di bawah saldo global.
+- Kartu debitur (`DebtorCardView`) menerima statistik aktivitas periode opsional: `periodStats?: { charge: number; payment: number }`, ditampilkan sebagai baris kecil "Minggu ini: kasbon X · bayar Y" di bawah saldo global. Tampilan tabel/kanban tidak diubah.
 
 ### 5.3 Kartu Ringkasan (`components/SummaryCards.tsx`)
 
@@ -190,15 +190,19 @@ Baris per minggu (urut menurun) dari `listExistingWeeks`:
 
 ## 7. Validasi "Minggu Sudah Ditutup"
 
-- Helper: `isDateInClosedWeek(date, closedWeeks)` dipanggil di **setiap** titik create/edit transaksi:
-  - `QuickAddTransactionModal` (tambah & edit — field tanggal tersedia),
-  - `DebtorInputModal` (transaksi awal saat buat debitur),
-  - Impor CSV (`lib/csv.ts` + `CsvImportExportModal`),
-  - jalur pemulihan backup JSON global (transaksi di minggu tertutup dibuang dengan ringkasan peringatan, bukan gagal total),
-  - `page.tsx` memvalidasi defensif sebelum commit state.
-- Pesan inline: *"Minggu {label} sudah ditutup. Pilih tanggal lain."*
-- `QuickPosView` aman otomatis (selalu memakai tanggal hari ini; hari ini pasti minggu terbuka).
-- Impor snapshot mingguan (§6.4) mengecualikan minggu sasaran dari daftar tertutup karena sudah diverifikasi terbuka.
+Fakta kode saat ini (diverifikasi): seluruh jalur input UI — `QuickAddTransactionModal`, `DebtorInputModal`, impor CSV, POS — **selalu memakai tanggal hari ini**; tidak ada input tanggal bebas. Titik validasi yang nyata karenanya:
+
+- **Impor snapshot mingguan** (§6.4): transaksi dengan tanggal di minggu tertutup *lain* ditolak (difilter dengan penghitung `refusedTransactions`).
+- **Guard defensif di `page.tsx`** pada `handleSaveTransaction`, `handleEditTransaction`, dan `handleDeleteTransaction`: cek `isDateInClosedWeek(date, closedWeeks)`; jika kena → batalkan mutasi + tampilkan pesan. Guard ini tidak terjangkau UI saat ini, tetapi melindungi fitur tanggal bebas di masa depan dan jalur pemulihan data.
+
+Aturan kebekuan minggu tertutup (jalan keluar satu-satunya: **Buka Kembali**, §6.3):
+
+- Tambah transaksi ber tanggal di minggu tertutup → tolak.
+- Edit transaksi yang tanggalnya berada di minggu tertutup → tolak.
+- Memindah tanggal transaksi masuk ke minggu tertutup → tolak.
+- Hapus transaksi milik minggu tertutup → tolak.
+
+Pesan: *"Minggu {label} sudah ditutup. Buka Kembali buku mingguan bila perlu mengoreksi."*
 
 ## 8. Ekspor & Backup
 
@@ -223,7 +227,7 @@ Baris per minggu (urut menurun) dari `listExistingWeeks`:
 
   Dibangkitkan on-demand dari data asli saat tombol Unduh ditekan (bukan file yang disimpan diam-diam).
 - Snapshot dapat diunduh untuk **minggu mana pun** (berjalan maupun tertutup); untuk minggu berjalan `closedAt` diisi `null`. Impor snapshot ke minggu berjalan diizinkan (merge), ke minggu tertutup ditolak (§6.4).
-- **Backup JSON global** (fitur ada): kini menyertakan `closedWeeks`; restore menjalankan migrasi/bentuk baru.
+- **Backup JSON global** (fitur ada): `exportToJSON(debtors, closedWeeks)` kini menyertakan `closedWeeks`; tidak ada UI impor backup JSON hari ini, jadi sisi baca tidak berubah.
 
 ## 9. Sync Cloud, Firestore & Kompatibilitas (`lib/firebase.ts`)
 
@@ -246,7 +250,7 @@ Baris per minggu (urut menurun) dari `listExistingWeeks`:
 |---|---|
 | Tutup minggu yang masih berjalan | Tolak + pesan tanggal akhir minggu |
 | Tutup minggu yang sudah tertutup | Tombol tidak tersedia (regulasi UI) |
-| Tambah/edit transaksi di minggu tertutup | Tolak inline + pesan §7 |
+| Tambah/edit/pindah/hapus transaksi di minggu tertutup | Tolak + pesan §7 (guard defensif di page.tsx; UI saat ini tidak menghasilkan tanggal tertutup) |
 | Impor snapshot ke minggu tertutup | Refuse + instruksi Buka Kembali |
 | Snapshot JSON rusak / format salah | Pesan file tidak valid; tidak ada perubahan state |
 | `debtorId` snapshot tidak cocok | Match nama; kalau tetap tidak ada → buat debitur baru |
@@ -255,7 +259,8 @@ Baris per minggu (urut menurun) dari `listExistingWeeks`:
 
 ## 12. Strategi Testing
 
-- Gaya & runner mengikuti test existing di `lib/` (`parser.test.ts`, `qrcode.test.ts`).
+- Gaya test: `node:test` + `node:assert/strict` (mengikuti `lib/parser.test.ts`).
+- Runner: `npm test` = `node --import tsx --test <file test>`; menambahkan devDependency **tsx**. Alasannya: test existing saat ini tidak dapat dijalankan Node murni (import tanpa ekstensi `.ts`, gagal `ERR_MODULE_NOT_FOUND`); tsx menyelesaikannya untuk test lama dan baru sekaligus.
 - `lib/weeks.test.ts` (baru): Senin tepat; batas Minggu; akhir tahun (2026→2027), Februari kabisat; `getPreviousWeekStart`; `canCloseWeek` (belum berakhir vs sudah); `isDateInClosedWeek`; `listExistingWeeks` union + dedup + urutan.
 - Test agregasi `calculatePeriodAnalytics` (transaksi lintas minggu, tepat di batas Senin/Minggu).
 - Test migrasi storage V1→V2 (array → payload; payload → tetap).
@@ -267,21 +272,23 @@ Baris per minggu (urut menurun) dari `listExistingWeeks`:
 
 | Berkas | Perubahan |
 |---|---|
-| `lib/weeks.ts` | **Baru** — util minggu + validasi |
-| `lib/weeks.test.ts` | **Baru** — test util |
-| `lib/types.ts` | `ClosedWeekRecord`, `AppDataPayload`, `PeriodSelection` |
-| `lib/storage.ts` | Payload V2 + migrasi, refactor save/load/sync/restore/E2EE/reset |
+| `lib/weeks.ts` | **Baru** — util minggu + `PeriodSelection` + validasi |
+| `lib/weeks.test.ts` | **Baru** — test util minggu |
+| `lib/appData.ts` | **Baru** — `normalizeAppData` (migrasi V1→V2, fungsi murni teruji) |
+| `lib/snapshot.ts` | **Baru** — build/parse/merge snapshot mingguan (murni, teruji) |
+| `lib/types.ts` | `ClosedWeekRecord`, `ClosedWeekTotals`, `ClosedWeekDebtorRow`, `AppDataPayload` |
+| `lib/storage.ts` | Payload V2 + migrasi via `normalizeAppData`, refactor save/load/sync/restore/E2EE/reset |
 | `lib/firebase.ts` | Payload-aware sync/fetch, toleran bentuk lama |
 | `lib/calculations.ts` | `calculatePeriodAnalytics` |
-| `lib/csv.ts`, `lib/export.ts` | `exportWeeklyLedgerCSV` |
+| `lib/csv.ts` | `exportWeeklyLedgerCSV` |
+| `lib/export.ts` | `exportToJSON(debtors, closedWeeks)` |
 | `components/PeriodFilter.tsx` | **Baru** — chip pemilih periode |
 | `components/WeeklyLedgerTab.tsx` | **Baru** — daftar minggu, tutup/buka, ekspor/impor |
 | `components/AnalyticsDashboard.tsx` | Sub-tab internal + chip periode + Rekap Periode |
 | `components/SummaryCards.tsx` | Kartu periode-aware |
-| `components/DebtorCardView.tsx`, `DebtorTableView.tsx` | Baris statistik aktivitas periode (opsional tampil) |
-| `components/QuickAddTransactionModal.tsx`, `DebtorInputModal.tsx` | Validasi tanggal vs minggu tertutup |
-| `components/CsvImportExportModal.tsx` | Validasi impor + backup JSON menyertakan `closedWeeks` |
-| `app/page.tsx` | State `closedWeeks` & `period`, wiring semua di atas |
+| `components/DebtorCardView.tsx` | Baris statistik aktivitas periode |
+| `components/CsvImportExportModal.tsx` | Teruskan `closedWeeks` ke `exportToJSON` |
+| `app/page.tsx` | State `closedWeeks` & `period`, guard mutasi, wiring semua di atas |
 | `README.md` | Dokumentasi fitur baru |
 
 ## 14. Kriteria Selesai
