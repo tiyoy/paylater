@@ -5,6 +5,8 @@
  * Aritmetika hari memakai Date.UTC + getUTC* agar tidak tergeser zona waktu.
  */
 
+import { ClosedWeekRecord, Debtor } from './types';
+
 export type PeriodSelection = 'current' | 'previous' | 'all' | { custom: string };
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -99,4 +101,38 @@ export function canCloseWeek(weekStart: string, today: string): { ok: boolean; r
     ok: false,
     reason: `Minggu ini masih berjalan hingga ${weekLabel(weekStart)}.`,
   };
+}
+
+/** Kembalikan record minggu tertutup yang memuat tanggal tsb (inklusif), atau null */
+export function isDateInClosedWeek(date: string, closedWeeks: ClosedWeekRecord[]): ClosedWeekRecord | null {
+  for (const record of closedWeeks) {
+    if (date >= record.weekStart && date <= record.weekEnd) {
+      return record;
+    }
+  }
+  return null;
+}
+
+/**
+ * Daftar ID minggu yang ada di data: union weekStart dari semua tanggal
+ * transaksi + registri minggu tertutup + minggu berjalan. Unik, urut menurun.
+ */
+export function listExistingWeeks(
+  debtors: Debtor[],
+  closedWeeks: ClosedWeekRecord[],
+  today?: string
+): string[] {
+  const set = new Set<string>();
+  for (const debtor of debtors) {
+    for (const tx of debtor.transactions) {
+      if (tx.date) {
+        set.add(getWeekStart(tx.date));
+      }
+    }
+  }
+  for (const record of closedWeeks) {
+    set.add(record.weekStart);
+  }
+  set.add(getCurrentWeekStart(today));
+  return Array.from(set).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
 }

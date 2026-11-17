@@ -1,4 +1,4 @@
-import { Debtor, TransactionCategory } from './types';
+import { Debtor, TransactionCategory, ClosedWeekDebtorRow } from './types';
 
 export interface DebtorBalance {
   totalCharge: number;
@@ -160,5 +160,79 @@ export function calculateGlobalAnalytics(debtors: Debtor[]): GlobalAnalytics {
     topDebtors: debtorBalances.slice(0, 5),
     categoryBreakdown,
     recentTransactionsCount,
+  };
+}
+
+/* ===== Agregasi periode mingguan ===== */
+
+export interface PeriodAnalytics {
+  totalCharge: number;
+  totalPayment: number;
+  totalDeposit: number;
+  transactionCount: number;
+  activeDebtorCount: number;
+  perDebtor: ClosedWeekDebtorRow[];
+}
+
+/**
+ * Menjumlahkan aktivitas transaksi pada rentang tanggal [weekStart..weekEnd]
+ * (inklusif, pembanding string YYYY-MM-DD). perDebtor hanya debitur yang
+ * punya >= 1 transaksi pada rentang, diurutkan berdasarkan kasbon menurun.
+ */
+export function calculatePeriodAnalytics(
+  debtors: Debtor[],
+  weekStart: string,
+  weekEnd: string
+): PeriodAnalytics {
+  let totalCharge = 0;
+  let totalPayment = 0;
+  let totalDeposit = 0;
+  let transactionCount = 0;
+
+  const rows = new Map<string, ClosedWeekDebtorRow>();
+
+  for (const debtor of debtors) {
+    let charge = 0;
+    let payment = 0;
+    let deposit = 0;
+    let debtorTxCount = 0;
+
+    for (const tx of debtor.transactions) {
+      if (!tx.date || tx.date < weekStart || tx.date > weekEnd) continue;
+      transactionCount++;
+      debtorTxCount++;
+      if (tx.type === 'payment') {
+        totalPayment += tx.amount;
+        payment += tx.amount;
+      } else if (tx.type === 'deposit') {
+        totalDeposit += tx.amount;
+        deposit += tx.amount;
+      } else {
+        totalCharge += tx.amount;
+        charge += tx.amount;
+      }
+    }
+
+    if (debtorTxCount > 0) {
+      rows.set(debtor.id, {
+        debtorId: debtor.id,
+        name: debtor.name,
+        department: debtor.department,
+        charge,
+        payment,
+        deposit,
+      });
+    }
+  }
+
+  const perDebtor = Array.from(rows.values()).sort((a, b) => b.charge - a.charge);
+
+  return {
+    totalCharge,
+    totalPayment,
+    totalDeposit,
+    transactionCount,
+    activeDebtorCount: perDebtor.length,
+    perDebtor,
   };
 }

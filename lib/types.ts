@@ -100,3 +100,38 @@ export interface AppSettings {
   googleUser: GoogleAccount | null;
   autoSyncEnabled: boolean;
 }
+
+/* ===== Buku Mingguan ===== */
+
+export interface ClosedWeekTotals {
+  totalCharge: number;
+  totalPayment: number;
+  totalDeposit: number;
+  transactionCount: number;
+  activeDebtorCount: number;
+}
+
+export interface ClosedWeekDebtorRow {
+  debtorId: string;
+  name: string;
+  department?: string;
+  charge: number;
+  payment: number;
+  deposit: number;
+}
+
+/** Rekam arsip satu minggu yang sudah ditutup bukunya */
+export interface ClosedWeekRecord {
+  weekStart: string; // ID minggu = tanggal Senin YYYY-MM-DD (unik)
+  weekEnd: string; // tanggal Minggu YYYY-MM-DD
+  closedAt: string; // ISO datetime saat tutup buku
+  totals: ClosedWeekTotals; // snapshot angka saat penutupan
+  perDebtor: ClosedWeekDebtorRow[];
+}
+
+/** Payload penyimpanan aplikasi v2: data debitur + registri buku mingguan */
+export interface AppDataPayload {
+  version: 2;
+  debtors: Debtor[];
+  closedWeeks: ClosedWeekRecord[];
+}
