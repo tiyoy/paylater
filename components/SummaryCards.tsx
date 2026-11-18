@@ -2,14 +2,20 @@
 
 import React from 'react';
 import { Wallet, CheckCircle2, Users, Receipt, TrendingUp } from 'lucide-react';
-import { GlobalAnalytics } from '@/lib/calculations';
+import { GlobalAnalytics, PeriodAnalytics } from '@/lib/calculations';
 import { formatRupiah } from '@/lib/parser';
 
 interface SummaryCardsProps {
   analytics: GlobalAnalytics;
+  periodAnalytics?: PeriodAnalytics | null;
+  periodLabel?: string | null;
 }
 
-export const SummaryCards: React.FC<SummaryCardsProps> = ({ analytics }) => {
+export const SummaryCards: React.FC<SummaryCardsProps> = ({
+  analytics,
+  periodAnalytics,
+  periodLabel,
+}) => {
   const collectionRate =
     analytics.totalGrossDebt > 0
       ? Math.round((analytics.totalCollected / analytics.totalGrossDebt) * 100)
@@ -51,11 +57,17 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ analytics }) => {
         </div>
         <div className="mt-3">
           <div className="text-lg sm:text-xl font-black text-white tracking-tight">
-            {formatRupiah(analytics.totalCollected)}
+            {formatRupiah(periodAnalytics ? periodAnalytics.totalPayment : analytics.totalCollected)}
           </div>
           <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-400">
-            <span className="font-bold text-emerald-400">{collectionRate}%</span>
-            <span>dari omset kasbon</span>
+            {periodLabel ? (
+              <span className="font-bold text-emerald-400">{periodLabel}</span>
+            ) : (
+              <>
+                <span className="font-bold text-emerald-400">{collectionRate}%</span>
+                <span>dari omset kasbon</span>
+              </>
+            )}
           </div>
         </div>
         <div className="absolute -bottom-6 -right-6 w-24 h-24 bg-emerald-500/5 rounded-full blur-xl pointer-events-none" />
@@ -102,6 +114,11 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ analytics }) => {
             <span>•</span>
             <span className="font-bold text-amber-400">{analytics.debtorWithDebtCount} Aktif</span>
           </div>
+          {periodLabel && periodAnalytics && (
+            <div className="mt-1 text-[10px] text-slate-500">
+              {periodAnalytics.activeDebtorCount} aktif {periodLabel}
+            </div>
+          )}
         </div>
       </div>
 
@@ -117,12 +134,18 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ analytics }) => {
         </div>
         <div className="mt-3">
           <div className="text-lg sm:text-xl font-black text-white tracking-tight">
-            {analytics.recentTransactionsCount}{' '}
+            {periodAnalytics ? periodAnalytics.transactionCount : analytics.recentTransactionsCount}{' '}
             <span className="text-xs font-medium text-slate-400">Catatan</span>
           </div>
           <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-400">
-            <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Kantin & Paylater</span>
+            {periodLabel ? (
+              <span>{periodLabel}</span>
+            ) : (
+              <>
+                <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Kantin & Paylater</span>
+              </>
+            )}
           </div>
         </div>
       </div>

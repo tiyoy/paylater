@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Header } from '@/components/Header';
 import { SummaryCards } from '@/components/SummaryCards';
 import { AdvancedSearchFilter } from '@/components/AdvancedSearchFilter';
+import { PeriodFilter } from '@/components/PeriodFilter';
 import { DebtorCardView } from '@/components/DebtorCardView';
 import { DebtorTableView } from '@/components/DebtorTableView';
 import { DebtorKanbanView } from '@/components/DebtorKanbanView';
@@ -43,7 +44,7 @@ import {
 import { subscribeToAuthChanges } from '@/lib/firebase';
 import { INITIAL_DEBTORS_DATA } from '@/lib/seedData';
 import { calculateDebtorBalance, calculateGlobalAnalytics, calculatePeriodAnalytics } from '@/lib/calculations';
-import { canCloseWeek, isDateInClosedWeek, weekLabel, getWeekRange, localToday } from '@/lib/weeks';
+import { canCloseWeek, isDateInClosedWeek, weekLabel, getWeekRange, getCurrentWeekStart, getPreviousWeekStart, listExistingWeeks, localToday, PeriodSelection } from '@/lib/weeks';
 import { parseWeeklySnapshot, mergeWeeklySnapshot } from '@/lib/snapshot';
 import { parseExpression } from '@/lib/parser';
 import { fireConfetti } from '@/lib/confetti';
@@ -67,6 +68,7 @@ export default function HomePage() {
   const [statusFilter, setStatusFilter] = useState<FilterStatus>('all');
   const [sortOption, setSortOption] = useState<SortOption>('debt-desc');
   const [minAmount, setMinAmount] = useState<number | null>(null);
+  const [period, setPeriod] = useState<PeriodSelection>('all');
 
   // Sync & E2EE State
   const [syncState, setSyncState] = useState<SyncState>('synced');
@@ -590,11 +592,56 @@ export default function HomePage() {
     }
   };
 
+  // ===== Filter periode mingguan =====
+
+  const existingWeeks = useMemo(
+    () => listExistingWeeks(debtors, closedWeeks),
+    [debtors, closedWeeks]
+  );
+
+  const periodRange = useMemo(() => {
+    if (period === 'all') return null;
+    if (period === 'current') return getWeekRange(getCurrentWeekStart());
+    if (period === 'previous') return getWeekRange(getPreviousWeekStart());
+    return getWeekRange(period.custom);
+  }, [period]);
+
+  const periodAnalytics = useMemo(() => {
+    if (!periodRange) return null;
+    return calculatePeriodAnalytics(debtors, periodRange.weekStart, periodRange.weekEnd);
+  }, [debtors, periodRange]);
+
+  const periodStatsByDebtor = useMemo(() => {
+    const map = new Map<string, { charge: number; payment: number; label: string }>();
+    if (periodRange && periodAnalytics) {
+      for (const row of periodAnalytics.perDebtor) {
+        map.set(row.debtorId, {
+          charge: row.charge,
+          payment: row.payment,
+          label: periodRange.label,
+        });
+      }
+    }
+    return map;
+  }, [periodAnalytics, periodRange]);
+
   // Filter & Search Logic
   const filteredDebtors = useMemo(() => {
     return debtors
       .filter((deb) => {
         const bal = calculateDebtorBalance(deb);
+
+        // Periode Filter
+        if (periodRange) {
+          const hasTxInRange = deb.transactions.some(
+            (tx) => tx.date >= periodRange.weekStart && tx.date <= periodRange.weekEnd
+          );
+          if (period === 'current') {
+            if (!hasTxInRange && bal.netDebt <= 0) return false;
+          } else if (!hasTxInRange) {
+            return false;
+          }
+        }
 
         // Status Filter
         if (statusFilter !== 'all' && bal.status !== statusFilter) {
@@ -638,7 +685,7 @@ export default function HomePage() {
         }
         return 0;
       });
-  }, [debtors, searchQuery, statusFilter, sortOption, minAmount]);
+  }, [debtors, searchQuery, statusFilter, sortOption, minAmount, period, periodRange]);
 
   // Counts for tabs
   const counts = useMemo(() => {
@@ -724,8 +771,15 @@ export default function HomePage() {
           </div>
         </div>
 
+        {/* Week Period Filter */}
+        <PeriodFilter value={period} onChange={setPeriod} weeks={existingWeeks} />
+
         {/* Top Summary Metrics */}
-        <SummaryCards analytics={globalAnalytics} />
+        <SummaryCards
+          analytics={globalAnalytics}
+          periodAnalytics={periodAnalytics}
+          periodLabel={periodRange?.label ?? null}
+        />
 
         {/* Search, Filter, and Sorting Controls */}
         <AdvancedSearchFilter
@@ -758,6 +812,7 @@ export default function HomePage() {
             onSettleFull={handleSettleFull}
             onDeleteDebtor={handleDeleteDebtor}
             onShowQr={(d) => setSelectedDebtorForQr(d)}
+            periodStatsByDebtor={periodStatsByDebtor}
           />
         )}
 

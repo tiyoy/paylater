@@ -26,6 +26,7 @@ interface DebtorCardViewProps {
   onSettleFull: (debtor: Debtor) => void;
   onDeleteDebtor: (debtorId: string) => void;
   onShowQr: (debtor: Debtor) => void;
+  periodStatsByDebtor?: Map<string, { charge: number; payment: number; label: string }>;
 }
 
 export const DebtorCardView: React.FC<DebtorCardViewProps> = ({
@@ -36,6 +37,7 @@ export const DebtorCardView: React.FC<DebtorCardViewProps> = ({
   onSettleFull,
   onDeleteDebtor,
   onShowQr,
+  periodStatsByDebtor,
 }) => {
   if (debtors.length === 0) {
     return (
@@ -53,6 +55,7 @@ export const DebtorCardView: React.FC<DebtorCardViewProps> = ({
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {debtors.map((debtor) => {
         const bal = calculateDebtorBalance(debtor);
+        const periodStats = periodStatsByDebtor?.get(debtor.id);
         const hasDebt = bal.netDebt > 0;
         const isPartial = bal.status === 'partial';
         const isDeposit = bal.status === 'deposit';
@@ -160,6 +163,15 @@ export const DebtorCardView: React.FC<DebtorCardViewProps> = ({
                   )}
                 </div>
               </div>
+
+              {periodStats && (
+                <div className="mt-2 rounded-lg border border-slate-800/80 bg-slate-950/40 px-2.5 py-1.5 text-[10px] text-slate-400">
+                  <span className="font-semibold text-slate-300">{periodStats.label}:</span>{' '}
+                  <span>kasbon {formatRupiah(periodStats.charge)}</span>
+                  <span className="mx-1">·</span>
+                  <span>bayar {formatRupiah(periodStats.payment)}</span>
+                </div>
+              )}
 
               {/* Transaction Items Preview / Day Labels */}
               <div className="mt-3 space-y-1.5">
