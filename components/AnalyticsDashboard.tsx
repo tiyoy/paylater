@@ -1,26 +1,75 @@
 'use client';
 
-import React from 'react';
-import { X, TrendingUp, PieChart, Users, Award, ShieldAlert, FileDown } from 'lucide-react';
-import { Debtor } from '@/lib/types';
-import { calculateGlobalAnalytics, CATEGORY_META } from '@/lib/calculations';
+import React, { useState } from 'react';
+import { X, TrendingUp, PieChart, Users, Award, ShieldAlert, FileDown, CalendarDays } from 'lucide-react';
+import { Debtor, ClosedWeekRecord } from '@/lib/types';
+import { calculateGlobalAnalytics, calculatePeriodAnalytics, CATEGORY_META } from '@/lib/calculations';
 import { formatRupiah, formatCompactRupiah } from '@/lib/parser';
 import { downloadCSV, exportDebtorsToCSV } from '@/lib/csv';
+import { PeriodFilter } from '@/components/PeriodFilter';
+import { WeeklyLedgerTab } from '@/components/WeeklyLedgerTab';
+import {
+  PeriodSelection,
+  getCurrentWeekStart,
+  getPreviousWeekStart,
+  getWeekRange,
+  listExistingWeeks,
+} from '@/lib/weeks';
 
 interface AnalyticsDashboardProps {
   isOpen: boolean;
   onClose: () => void;
   debtors: Debtor[];
+  closedWeeks: ClosedWeekRecord[];
+  onCloseWeek: (weekStart: string) => void;
+  onReopenWeek: (weekStart: string) => void;
+  onImportSnapshot: (rawText: string) => { ok: boolean; message: string };
 }
 
 export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
   isOpen,
   onClose,
   debtors,
+  closedWeeks,
+  onCloseWeek,
+  onReopenWeek,
+  onImportSnapshot,
 }) => {
+  const [activeView, setActiveView] = useState<'analytics' | 'weekly'>('analytics');
+  const [period, setPeriod] = useState<PeriodSelection>('all');
+
   if (!isOpen) return null;
 
   const analytics = calculateGlobalAnalytics(debtors);
+  const weeks = listExistingWeeks(debtors, closedWeeks);
+  const periodRange =
+    period === 'all'
+      ? null
+      : period === 'current'
+      ? getWeekRange(getCurrentWeekStart())
+      : period === 'previous'
+      ? getWeekRange(getPreviousWeekStart())
+      : getWeekRange(period.custom);
+  const periodAnalytics = periodRange
+    ? calculatePeriodAnalytics(debtors, periodRange.weekStart, periodRange.weekEnd)
+    : null;
+  const rekap = periodAnalytics
+    ? {
+        charge: periodAnalytics.totalCharge,
+        payment: periodAnalytics.totalPayment,
+        deposit: periodAnalytics.totalDeposit,
+        count: periodAnalytics.transactionCount,
+        active: periodAnalytics.activeDebtorCount,
+      }
+    : {
+        charge: analytics.totalGrossDebt,
+        payment: analytics.totalCollected,
+        deposit: analytics.totalDeposit,
+        count: analytics.recentTransactionsCount,
+        active: analytics.debtorWithDebtCount,
+      };
+  const rekapLabel = periodRange?.label ?? 'Semua waktu';
+
   const recoveryRate =
     analytics.totalGrossDebt > 0
       ? Math.round((analytics.totalCollected / analytics.totalGrossDebt) * 100)
@@ -57,8 +106,95 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           </button>
         </div>
 
+        {/* Sub-tab internal */}
+        <div className="mt-3 flex flex-shrink-0 gap-1 rounded-xl border border-slate-800 bg-slate-950/60 p-1">
+          <button
+            type="button"
+            onClick={() => setActiveView('analytics')}
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+              activeView === 'analytics'
+                ? 'theme-accent-soft theme-accent-text'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Analitik
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveView('weekly')}
+            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+              activeView === 'weekly'
+                ? 'theme-accent-soft theme-accent-text'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Buku Mingguan
+          </button>
+        </div>
+
         {/* Scrollable Analytics Body */}
         <div className="mt-4 flex-1 overflow-y-auto pr-1 space-y-5 scrollbar-thin">
+          {activeView === 'weekly' ? (
+            <WeeklyLedgerTab
+              debtors={debtors}
+              closedWeeks={closedWeeks}
+              onCloseWeek={onCloseWeek}
+              onReopenWeek={onReopenWeek}
+              onImportSnapshot={onImportSnapshot}
+            />
+          ) : (
+            <>
+          <PeriodFilter value={period} onChange={setPeriod} weeks={weeks} />
+
+          {/* Rekap Periode */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-1">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <CalendarDays className="w-4 h-4 text-emerald-400" />
+                Rekap Periode
+              </h3>
+              <span className="text-xs text-slate-400">{rekapLabel}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <div className="rounded-xl border border-amber-500/20 bg-slate-900/60 p-2.5">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  Kasbon
+                </span>
+                <span className="font-mono text-sm font-black text-amber-300">
+                  {formatRupiah(rekap.charge)}
+                </span>
+              </div>
+              <div className="rounded-xl border border-emerald-500/20 bg-slate-900/60 p-2.5">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  Kas Masuk
+                </span>
+                <span className="font-mono text-sm font-black text-emerald-300">
+                  {formatRupiah(rekap.payment)}
+                </span>
+              </div>
+              <div className="rounded-xl border border-teal-500/20 bg-slate-900/60 p-2.5">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  Deposit
+                </span>
+                <span className="font-mono text-sm font-black text-teal-300">
+                  {formatRupiah(rekap.deposit)}
+                </span>
+              </div>
+              <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-2.5">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  Transaksi
+                </span>
+                <span className="font-mono text-sm font-black text-slate-200">{rekap.count}</span>
+              </div>
+              <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-2.5">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  Debitur Aktif
+                </span>
+                <span className="font-mono text-sm font-black text-slate-200">{rekap.active}</span>
+              </div>
+            </div>
+          </div>
+
           {/* 4 Metric Highlights */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
@@ -194,6 +330,8 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
               ))}
             </div>
           </div>
+            </>
+          )}
         </div>
 
         {/* Footer */}

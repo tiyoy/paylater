@@ -960,12 +960,17 @@ export default function HomePage() {
           setActiveNavTab('home');
         }}
         debtors={debtors}
+        closedWeeks={closedWeeks}
+        onCloseWeek={handleCloseWeek}
+        onReopenWeek={handleReopenWeek}
+        onImportSnapshot={handleImportWeeklySnapshot}
       />
 
       <CsvImportExportModal
         isOpen={isCsvModalOpen}
         onClose={() => setIsCsvModalOpen(false)}
         debtors={debtors}
+        closedWeeks={closedWeeks}
         onImportComplete={handleImportComplete}
       />
 

@@ -12,7 +12,7 @@ import {
   Database,
   ArrowRight,
 } from 'lucide-react';
-import { Debtor } from '@/lib/types';
+import { Debtor, ClosedWeekRecord } from '@/lib/types';
 import {
   exportDebtorsToCSV,
   exportTransactionsToCSV,
@@ -26,6 +26,7 @@ interface CsvImportExportModalProps {
   isOpen: boolean;
   onClose: () => void;
   debtors: Debtor[];
+  closedWeeks: ClosedWeekRecord[];
   onImportComplete: (importedDebtors: Debtor[], mode: 'merge' | 'overwrite') => void;
 }
 
@@ -33,6 +34,7 @@ export const CsvImportExportModal: React.FC<CsvImportExportModalProps> = ({
   isOpen,
   onClose,
   debtors,
+  closedWeeks,
   onImportComplete,
 }) => {
   const [activeTab, setActiveTab] = useState<'export' | 'import'>('export');
@@ -56,7 +58,7 @@ export const CsvImportExportModal: React.FC<CsvImportExportModalProps> = ({
   };
 
   const handleExportJSON = () => {
-    const jsonStr = exportToJSON(debtors);
+    const jsonStr = exportToJSON(debtors, closedWeeks);
     const dateStr = new Date().toISOString().split('T')[0];
     downloadFile(jsonStr, `paylater_backup_${dateStr}.json`, 'application/json');
   };
