@@ -1,4 +1,4 @@
-import { Debtor } from './types';
+import { Debtor, ClosedWeekRecord } from './types';
 import { calculateDebtorBalance } from './calculations';
 import { formatRupiah } from './parser';
 
@@ -102,12 +102,13 @@ export function shareToWhatsApp(debtor: Debtor, senderName?: string, phoneOverri
 /**
  * Exports data to JSON string for backup & migration
  */
-export function exportToJSON(debtors: Debtor[]): string {
+export function exportToJSON(debtors: Debtor[], closedWeeks: ClosedWeekRecord[] = []): string {
   const payload = {
     app: 'PayLater Buku Kasbon',
-    version: '1.0.0',
+    version: '1.1.0',
     exportedAt: new Date().toISOString(),
     totalDebtors: debtors.length,
+    closedWeeks,
     debtors,
   };
   return JSON.stringify(payload, null, 2);

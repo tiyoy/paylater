@@ -1,5 +1,5 @@
 import { Debtor, Transaction } from './types';
-import { calculateDebtorBalance } from './calculations';
+import { calculateDebtorBalance, CATEGORY_META } from './calculations';
 
 /**
  * Escapes a cell value for standard CSV (RFC4180)
@@ -8,6 +8,47 @@ function escapeCSV(val: unknown): string {
   if (val === null || val === undefined) return '""';
   const str = String(val).replace(/"/g, '""');
   return `"${str}"`;
+}
+
+const TX_TYPE_LABEL: Record<Transaction['type'], string> = {
+  charge: 'Kasbon',
+  payment: 'Pembayaran',
+  deposit: 'Deposit',
+};
+
+/**
+ * Exports all transactions of a single week (Senin–Minggu) as itemized CSV.
+ */
+export function exportWeeklyLedgerCSV(weekStart: string, weekEnd: string, debtors: Debtor[]): string {
+  const headers = ['Tanggal', 'Hari', 'Deskripsi', 'Notasi', 'Kategori', 'Jenis', 'Nominal (Rp)', 'Debitur'];
+
+  const rows: { date: string; debtorName: string; tx: Transaction }[] = [];
+  for (const debtor of debtors) {
+    for (const tx of debtor.transactions) {
+      if (tx.date < weekStart || tx.date > weekEnd) continue;
+      rows.push({ date: tx.date, debtorName: debtor.name, tx });
+    }
+  }
+
+  rows.sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return a.debtorName.localeCompare(b.debtorName, 'id');
+  });
+
+  const lines = rows.map(({ debtorName, tx }) =>
+    [
+      escapeCSV(tx.date),
+      escapeCSV(tx.dayLabel || ''),
+      escapeCSV(tx.description),
+      escapeCSV(tx.expression || ''),
+      escapeCSV(CATEGORY_META[tx.category]?.label || tx.category),
+      escapeCSV(TX_TYPE_LABEL[tx.type] || tx.type),
+      escapeCSV(tx.amount),
+      escapeCSV(debtorName),
+    ].join(',')
+  );
+
+  return [headers.join(','), ...lines].join('\r\n');
 }
 
 /**
