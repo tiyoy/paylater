@@ -25,7 +25,7 @@ import {
   Monitor,
   DownloadCloud,
 } from 'lucide-react';
-import { AppSettings, FontChoice, ColorPalette, ThemeMode, Debtor } from '@/lib/types';
+import { AppSettings, FontChoice, ColorPalette, ThemeMode, Debtor, AppDataPayload } from '@/lib/types';
 import { FONT_OPTIONS, SYSTEM_FONT_FAMILY } from '@/lib/fonts';
 import { exportDebtorsToCSV, downloadCSV } from '@/lib/csv';
 import {
@@ -42,6 +42,7 @@ interface SettingsModalProps {
   onSaveSettings: (newSettings: AppSettings) => void;
   debtors: Debtor[];
   onImportComplete: (imported: Debtor[]) => void;
+  onRestorePayload?: (payload: AppDataPayload) => void;
   onResetSeedData: () => void;
   onClearAllData: () => void;
   onTriggerCloudSync: () => void;
@@ -57,6 +58,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSaveSettings,
   debtors,
   onImportComplete,
+  onRestorePayload,
   onResetSeedData,
   onClearAllData,
   onTriggerCloudSync,
@@ -160,10 +162,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
     setIsRestoringCloud(true);
     try {
-      const cloudData = await restoreFromCloud();
-      if (cloudData && cloudData.length > 0) {
-        onImportComplete(cloudData);
-        alert(`✅ Berhasil memulihkan ${cloudData.length} data debitur dari Cloud Firestore!`);
+      const payload = await restoreFromCloud();
+      if (payload && payload.debtors.length > 0) {
+        if (onRestorePayload) {
+          onRestorePayload(payload);
+        } else {
+          onImportComplete(payload.debtors);
+        }
+        alert(`✅ Berhasil memulihkan ${payload.debtors.length} data debitur dari Cloud Firestore!`);
       } else {
         alert('ℹ️ Tidak ditemukan catatan debitur di cloud untuk akun ini.');
       }

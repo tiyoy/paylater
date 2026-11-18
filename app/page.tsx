@@ -22,10 +22,10 @@ import { QuickActionModal } from '@/components/QuickActionModal';
 import { RankingModal } from '@/components/RankingModal';
 import { SettingsModal } from '@/components/SettingsModal';
 
-import { Debtor, Transaction, LayoutMode, FilterStatus, SortOption, SyncState, TransactionCategory, AppSettings, ThemeMode } from '@/lib/types';
+import { Debtor, Transaction, LayoutMode, FilterStatus, SortOption, SyncState, TransactionCategory, AppSettings, ThemeMode, ClosedWeekRecord, AppDataPayload } from '@/lib/types';
 import {
   loadInitialData,
-  saveDebtorsLocally,
+  saveAppData,
   syncWithCloud,
   restoreFromCloud,
   enableE2EE,
@@ -42,13 +42,16 @@ import {
 } from '@/lib/storage';
 import { subscribeToAuthChanges } from '@/lib/firebase';
 import { INITIAL_DEBTORS_DATA } from '@/lib/seedData';
-import { calculateDebtorBalance, calculateGlobalAnalytics } from '@/lib/calculations';
+import { calculateDebtorBalance, calculateGlobalAnalytics, calculatePeriodAnalytics } from '@/lib/calculations';
+import { canCloseWeek, isDateInClosedWeek, weekLabel, getWeekRange, localToday } from '@/lib/weeks';
+import { parseWeeklySnapshot, mergeWeeklySnapshot } from '@/lib/snapshot';
 import { parseExpression } from '@/lib/parser';
 import { fireConfetti } from '@/lib/confetti';
 import { Zap, Plus, Sparkles, BookOpen, ShieldCheck, ArrowRight } from 'lucide-react';
 
 export default function HomePage() {
   const [debtors, setDebtors] = useState<Debtor[]>(INITIAL_DEBTORS_DATA);
+  const [closedWeeks, setClosedWeeks] = useState<ClosedWeekRecord[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('cards');
   const [appSettings, setAppSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
@@ -94,6 +97,7 @@ export default function HomePage() {
       try {
         const data = await loadInitialData();
         setDebtors(data.debtors);
+        setClosedWeeks(data.closedWeeks);
         setIsE2EE(data.isE2EE);
         setIsLocked(data.isLocked);
 
@@ -122,7 +126,7 @@ export default function HomePage() {
 
         // Trigger initial cloud sync check if online and autoSync is enabled
         if (typeof navigator !== 'undefined' && navigator.onLine && settings.autoSyncEnabled) {
-          syncWithCloud(data.debtors, (status, time) => {
+          syncWithCloud(data.debtors, data.closedWeeks, (status, time) => {
             setSyncState(status);
             if (time) setLastSyncTime(time);
           });
@@ -146,7 +150,7 @@ export default function HomePage() {
     // 2. Auto sync when device reconnects to internet
     const handleOnline = () => {
       if (appSettings.autoSyncEnabled) {
-        syncWithCloud(debtors, (status, time) => {
+        syncWithCloud(debtors, closedWeeks, (status, time) => {
           setSyncState(status);
           if (time) setLastSyncTime(time);
         });
@@ -175,7 +179,7 @@ export default function HomePage() {
       window.removeEventListener('offline', handleOffline);
       unsubAuth();
     };
-  }, [debtors, appSettings.autoSyncEnabled]);
+  }, [debtors, closedWeeks, appSettings.autoSyncEnabled]);
 
   // Quick theme cycling (System -> Light -> Dark -> System)
   const handleCycleThemeMode = () => {
@@ -187,25 +191,29 @@ export default function HomePage() {
     saveAppSettings(updated);
   };
 
-  // Restore debtors from Firebase Firestore
+  // Restore full payload (debtors + closed weeks) from Firebase Firestore
   const handleRestoreFromCloud = async () => {
-    const cloudDebtors = await restoreFromCloud();
-    if (cloudDebtors && cloudDebtors.length > 0) {
-      persistChanges(cloudDebtors);
+    const payload = await restoreFromCloud();
+    if (payload && payload.debtors.length > 0) {
+      persistChanges(payload.debtors, payload.closedWeeks);
     }
   };
 
   // Update localStorage and trigger cloud sync on changes
-  const persistChanges = (newDebtors: Debtor[]) => {
+  const persistChanges = (
+    newDebtors: Debtor[],
+    nextClosedWeeks: ClosedWeekRecord[] = closedWeeks
+  ) => {
     setDebtors(newDebtors);
-    saveDebtorsLocally(newDebtors);
+    setClosedWeeks(nextClosedWeeks);
+    saveAppData(newDebtors, nextClosedWeeks);
 
     // Debounce cloud sync
     if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
     setSyncState('syncing');
 
     syncTimeoutRef.current = setTimeout(() => {
-      syncWithCloud(newDebtors, (status, time) => {
+      syncWithCloud(newDebtors, nextClosedWeeks, (status, time) => {
         setSyncState(status);
         if (time) setLastSyncTime(time);
       });
@@ -216,6 +224,21 @@ export default function HomePage() {
       const updated = newDebtors.find((d) => d.id === selectedDebtorForDetail.id);
       if (updated) setSelectedDebtorForDetail(updated);
     }
+  };
+
+  /**
+   * Guard defensif: tanggal transaksi berada di minggu yang sudah ditutup?
+   * Minggu tertutup bersifat beku — koreksi harus lewat "Buka Kembali".
+   */
+  const assertDateOpen = (date: string): boolean => {
+    const record = isDateInClosedWeek(date, closedWeeks);
+    if (record) {
+      window.alert(
+        `Minggu ${weekLabel(record.weekStart)} sudah ditutup. Buka Kembali buku mingguan bila perlu mengoreksi.`
+      );
+      return false;
+    }
+    return true;
   };
 
   const handleLayoutChange = (mode: LayoutMode) => {
@@ -297,12 +320,15 @@ export default function HomePage() {
       date?: string;
     }
   ) => {
+    const txDate = txData.date || new Date().toISOString().split('T')[0];
+    if (!assertDateOpen(txDate)) return;
+
     const updated = debtors.map((deb) => {
       if (deb.id !== debtorId) return deb;
 
       const newTx = {
         id: `tx-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        date: txData.date || new Date().toISOString().split('T')[0],
+        date: txDate,
         dayLabel: txData.dayLabel,
         description: txData.description,
         expression: txData.expression,
@@ -346,6 +372,18 @@ export default function HomePage() {
       date?: string;
     }
   ) => {
+    let existingDate: string | null = null;
+    for (const deb of debtors) {
+      const tx = deb.transactions.find((t) => t.id === transactionId);
+      if (tx) {
+        existingDate = tx.date;
+        break;
+      }
+    }
+    const nextDate = txData.date || existingDate || new Date().toISOString().split('T')[0];
+    if (existingDate && !assertDateOpen(existingDate)) return;
+    if (!assertDateOpen(nextDate)) return;
+
     const updated = debtors.map((deb) => {
       const hasTx = deb.transactions.some((t) => t.id === transactionId);
 
@@ -416,6 +454,10 @@ export default function HomePage() {
   };
 
   const handleDeleteTransaction = (debtorId: string, transactionId: string) => {
+    const target = debtors.find((d) => d.id === debtorId);
+    const targetTx = target?.transactions.find((t) => t.id === transactionId);
+    if (targetTx && !assertDateOpen(targetTx.date)) return;
+
     const updated = debtors.map((deb) => {
       if (deb.id !== debtorId) return deb;
       const newTransactions = deb.transactions.filter((t) => t.id !== transactionId);
@@ -447,10 +489,62 @@ export default function HomePage() {
     fireConfetti();
   };
 
+  // ===== Buku Mingguan =====
+
+  const handleCloseWeek = (weekStart: string) => {
+    const check = canCloseWeek(weekStart, localToday());
+    if (!check.ok) {
+      window.alert(check.reason);
+      return;
+    }
+    if (closedWeeks.some((record) => record.weekStart === weekStart)) return;
+
+    const { weekEnd } = getWeekRange(weekStart);
+    const analytics = calculatePeriodAnalytics(debtors, weekStart, weekEnd);
+    const record: ClosedWeekRecord = {
+      weekStart,
+      weekEnd,
+      closedAt: new Date().toISOString(),
+      totals: {
+        totalCharge: analytics.totalCharge,
+        totalPayment: analytics.totalPayment,
+        totalDeposit: analytics.totalDeposit,
+        transactionCount: analytics.transactionCount,
+        activeDebtorCount: analytics.activeDebtorCount,
+      },
+      perDebtor: analytics.perDebtor,
+    };
+    persistChanges(debtors, [...closedWeeks, record]);
+  };
+
+  const handleReopenWeek = (weekStart: string) => {
+    persistChanges(
+      debtors,
+      closedWeeks.filter((record) => record.weekStart !== weekStart)
+    );
+  };
+
+  const handleImportWeeklySnapshot = (rawText: string): { ok: boolean; message: string } => {
+    const parsed = parseWeeklySnapshot(rawText);
+    if (!parsed.ok) {
+      return { ok: false, message: parsed.error };
+    }
+    const merged = mergeWeeklySnapshot(parsed.snapshot, debtors, closedWeeks);
+    if (!merged.ok) {
+      return { ok: false, message: merged.error };
+    }
+    persistChanges(merged.result.debtors);
+    const { addedTransactions, skippedTransactions, refusedTransactions } = merged.result;
+    return {
+      ok: true,
+      message: `${addedTransactions} transaksi ditambahkan, ${skippedTransactions} dilewati, ${refusedTransactions} ditolak.`,
+    };
+  };
+
   // Reset to original note data
   const handleResetSeedData = () => {
-    const initial = resetToSeedData();
-    persistChanges(initial);
+    const payload = resetToSeedData();
+    persistChanges(payload.debtors, payload.closedWeeks);
     setIsE2EE(false);
     setIsLocked(false);
   };
@@ -461,8 +555,8 @@ export default function HomePage() {
   };
 
   const handleClearAllData = () => {
-    const empty = clearAllData();
-    persistChanges(empty);
+    const payload = clearAllData();
+    persistChanges(payload.debtors, payload.closedWeeks);
     setIsE2EE(false);
     setIsLocked(false);
   };
@@ -826,7 +920,7 @@ export default function HomePage() {
         isE2EE={isE2EE}
         isLocked={isLocked}
         onEnableE2EE={async (pass) => {
-          const ok = await enableE2EE(pass, debtors);
+          const ok = await enableE2EE(pass, debtors, closedWeeks);
           if (ok) {
             setIsE2EE(true);
             setIsLocked(false);
@@ -834,7 +928,7 @@ export default function HomePage() {
           return ok;
         }}
         onDisableE2EE={async () => {
-          const ok = await disableE2EE(debtors);
+          const ok = await disableE2EE(debtors, closedWeeks);
           if (ok) {
             setIsE2EE(false);
             setIsLocked(false);
@@ -845,6 +939,7 @@ export default function HomePage() {
           const res = await unlockVault(pass);
           if (res.success && res.debtors) {
             setDebtors(res.debtors);
+            setClosedWeeks(res.closedWeeks ?? []);
             setIsLocked(false);
           }
           return res;
@@ -857,7 +952,7 @@ export default function HomePage() {
         syncState={syncState}
         lastSyncTime={lastSyncTime}
         onTriggerSync={async () => {
-          await syncWithCloud(debtors, (status, time) => {
+          await syncWithCloud(debtors, closedWeeks, (status, time) => {
             setSyncState(status);
             if (time) setLastSyncTime(time);
           });
@@ -962,10 +1057,13 @@ export default function HomePage() {
         onImportComplete={(imported) => {
           persistChanges(imported);
         }}
+        onRestorePayload={(payload) => {
+          persistChanges(payload.debtors, payload.closedWeeks);
+        }}
         onResetSeedData={handleResetSeedData}
         onClearAllData={handleClearAllData}
         onTriggerCloudSync={() => {
-          syncWithCloud(debtors, (status, time) => {
+          syncWithCloud(debtors, closedWeeks, (status, time) => {
             setSyncState(status);
             if (time) setLastSyncTime(time);
           });
