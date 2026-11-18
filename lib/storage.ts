@@ -1,6 +1,7 @@
-import { Debtor, SyncState, AppSettings } from './types';
+import { Debtor, SyncState, AppSettings, AppDataPayload, ClosedWeekRecord } from './types';
 import { INITIAL_DEBTORS_DATA } from './seedData';
 import { EncryptedPayload, encryptData, decryptData } from './crypto';
+import { normalizeAppData } from './appData';
 import {
   getCurrentUserId,
   syncDebtorsToFirestore,
@@ -27,6 +28,17 @@ export interface StorageState {
 // Session-only in-memory encryption key cache
 let sessionPassphrase: string | null = null;
 
+/** Payload v2 untuk data seed awal */
+export const SEED_PAYLOAD: AppDataPayload = {
+  version: 2,
+  debtors: INITIAL_DEBTORS_DATA,
+  closedWeeks: [],
+};
+
+function buildPayload(debtors: Debtor[], closedWeeks: ClosedWeekRecord[]): AppDataPayload {
+  return { version: 2, debtors, closedWeeks };
+}
+
 export function getSessionPassphrase(): string | null {
   return sessionPassphrase;
 }
@@ -36,15 +48,17 @@ export function setSessionPassphrase(pass: string | null): void {
 }
 
 /**
- * Loads debtor data from localStorage or initial seed
+ * Loads app data (debtors + closed weeks) from localStorage or initial seed.
+ * Membaca bentuk lama (Debtor[]) maupun baru (AppDataPayload) via normalizeAppData.
  */
 export async function loadInitialData(): Promise<{
   debtors: Debtor[];
+  closedWeeks: ClosedWeekRecord[];
   isE2EE: boolean;
   isLocked: boolean;
 }> {
   if (typeof window === 'undefined') {
-    return { debtors: INITIAL_DEBTORS_DATA, isE2EE: false, isLocked: false };
+    return { debtors: SEED_PAYLOAD.debtors, closedWeeks: [], isE2EE: false, isLocked: false };
   }
 
   try {
@@ -56,14 +70,18 @@ export async function loadInitialData(): Promise<{
       if (encryptedRaw) {
         if (!sessionPassphrase) {
           // Locked state - awaiting user passphrase
-          return { debtors: [], isE2EE: true, isLocked: true };
+          return { debtors: [], closedWeeks: [], isE2EE: true, isLocked: true };
         }
         try {
           const payload = JSON.parse(encryptedRaw) as EncryptedPayload;
-          const decrypted = await decryptData<Debtor[]>(payload, sessionPassphrase);
-          return { debtors: decrypted || [], isE2EE: true, isLocked: false };
+          const decrypted = await decryptData<unknown>(payload, sessionPassphrase);
+          const normalized = normalizeAppData(decrypted);
+          if (normalized.debtors.length > 0) {
+            return { debtors: normalized.debtors, closedWeeks: normalized.closedWeeks, isE2EE: true, isLocked: false };
+          }
+          return { debtors: SEED_PAYLOAD.debtors, closedWeeks: [], isE2EE: true, isLocked: false };
         } catch {
-          return { debtors: [], isE2EE: true, isLocked: true };
+          return { debtors: [], closedWeeks: [], isE2EE: true, isLocked: true };
         }
       }
     }
@@ -71,41 +89,44 @@ export async function loadInitialData(): Promise<{
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return { debtors: parsed, isE2EE: false, isLocked: false };
+      const normalized = normalizeAppData(parsed);
+      if (normalized.debtors.length > 0) {
+        return { debtors: normalized.debtors, closedWeeks: normalized.closedWeeks, isE2EE: false, isLocked: false };
       }
     }
 
     // Default to the photo seed data
-    saveDebtorsLocally(INITIAL_DEBTORS_DATA);
-    return { debtors: INITIAL_DEBTORS_DATA, isE2EE: false, isLocked: false };
+    await saveAppData(SEED_PAYLOAD.debtors, SEED_PAYLOAD.closedWeeks);
+    return { debtors: SEED_PAYLOAD.debtors, closedWeeks: [], isE2EE: false, isLocked: false };
   } catch (err) {
     console.error('Error loading data from localStorage:', err);
-    return { debtors: INITIAL_DEBTORS_DATA, isE2EE: false, isLocked: false };
+    return { debtors: SEED_PAYLOAD.debtors, closedWeeks: [], isE2EE: false, isLocked: false };
   }
 }
 
 /**
- * Saves debtors locally and handles encryption if enabled
+ * Saves the full app payload (debtors + closed weeks) locally,
+ * encrypting the whole payload when E2EE is enabled.
  */
-export async function saveDebtorsLocally(debtors: Debtor[]): Promise<boolean> {
+export async function saveAppData(debtors: Debtor[], closedWeeks: ClosedWeekRecord[]): Promise<boolean> {
   if (typeof window === 'undefined') return false;
 
   try {
     const e2eeSetting = localStorage.getItem(E2EE_SETTINGS_KEY);
     const isE2EE = e2eeSetting === 'true';
+    const payload = buildPayload(debtors, closedWeeks);
 
     if (isE2EE && sessionPassphrase) {
-      const encryptedPayload = await encryptData(debtors, sessionPassphrase);
+      const encryptedPayload = await encryptData(payload, sessionPassphrase);
       localStorage.setItem(E2EE_STORAGE_KEY, JSON.stringify(encryptedPayload));
       // Remove plain text data for security
       localStorage.removeItem(STORAGE_KEY);
     } else {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(debtors));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     }
     return true;
   } catch (err) {
-    console.error('Error saving debtors locally:', err);
+    console.error('Error saving app data locally:', err);
     return false;
   }
 }
@@ -115,6 +136,7 @@ export async function saveDebtorsLocally(debtors: Debtor[]): Promise<boolean> {
  */
 export async function syncWithCloud(
   debtors: Debtor[],
+  closedWeeks: ClosedWeekRecord[],
   onStatusChange?: (status: SyncState, time?: string) => void
 ): Promise<boolean> {
   if (typeof window === 'undefined') return false;
@@ -125,6 +147,7 @@ export async function syncWithCloud(
     const e2eeSetting = localStorage.getItem(E2EE_SETTINGS_KEY);
     const isEncrypted = e2eeSetting === 'true';
     const uid = getCurrentUserId();
+    const payload = buildPayload(debtors, closedWeeks);
     let syncTime = new Date().toISOString();
 
     if (uid) {
@@ -132,6 +155,7 @@ export async function syncWithCloud(
       const result = await syncDebtorsToFirestore(
         uid,
         debtors,
+        closedWeeks,
         isEncrypted,
         sessionPassphrase
       );
@@ -142,9 +166,9 @@ export async function syncWithCloud(
       syncSettingsToFirestore(uid, settings).catch(() => {});
     } else {
       // Fallback: local endpoint sync if not signed in to Firebase
-      let payloadData: unknown = debtors;
+      let payloadData: unknown = payload;
       if (isEncrypted && sessionPassphrase) {
-        payloadData = await encryptData(debtors, sessionPassphrase);
+        payloadData = await encryptData(payload, sessionPassphrase);
       }
 
       const res = await fetch('/api/sync', {
@@ -173,9 +197,9 @@ export async function syncWithCloud(
 }
 
 /**
- * Restore debtors from Firestore Cloud
+ * Restore full app payload from Firestore Cloud
  */
-export async function restoreFromCloud(): Promise<Debtor[] | null> {
+export async function restoreFromCloud(): Promise<AppDataPayload | null> {
   if (typeof window === 'undefined') return null;
   const uid = getCurrentUserId();
   if (!uid) return null;
@@ -183,11 +207,12 @@ export async function restoreFromCloud(): Promise<Debtor[] | null> {
   try {
     const cloudData = await fetchDebtorsFromFirestore(uid, sessionPassphrase);
     if (cloudData && Array.isArray(cloudData.debtors) && cloudData.debtors.length > 0) {
-      await saveDebtorsLocally(cloudData.debtors);
+      const normalized = normalizeAppData({ debtors: cloudData.debtors });
+      await saveAppData(normalized.debtors, normalized.closedWeeks);
       if (cloudData.updatedAt) {
         localStorage.setItem(LAST_SYNC_KEY, cloudData.updatedAt);
       }
-      return cloudData.debtors;
+      return normalized;
     }
   } catch (err) {
     console.warn('Gagal memulihkan data dari cloud:', err);
@@ -198,39 +223,52 @@ export async function restoreFromCloud(): Promise<Debtor[] | null> {
 /**
  * Enable E2EE with new passphrase
  */
-export async function enableE2EE(passphrase: string, currentDebtors: Debtor[]): Promise<boolean> {
+export async function enableE2EE(
+  passphrase: string,
+  debtors: Debtor[],
+  closedWeeks: ClosedWeekRecord[]
+): Promise<boolean> {
   if (typeof window === 'undefined' || !passphrase) return false;
   sessionPassphrase = passphrase;
   localStorage.setItem(E2EE_SETTINGS_KEY, 'true');
-  await saveDebtorsLocally(currentDebtors);
+  await saveAppData(debtors, closedWeeks);
   return true;
 }
 
 /**
  * Disable E2EE
  */
-export async function disableE2EE(currentDebtors: Debtor[]): Promise<boolean> {
+export async function disableE2EE(
+  debtors: Debtor[],
+  closedWeeks: ClosedWeekRecord[]
+): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   sessionPassphrase = null;
   localStorage.removeItem(E2EE_SETTINGS_KEY);
   localStorage.removeItem(E2EE_STORAGE_KEY);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(currentDebtors));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(buildPayload(debtors, closedWeeks)));
   return true;
 }
 
 /**
  * Unlock vault with passphrase
  */
-export async function unlockVault(passphrase: string): Promise<{ success: boolean; debtors?: Debtor[]; error?: string }> {
+export async function unlockVault(passphrase: string): Promise<{
+  success: boolean;
+  debtors?: Debtor[];
+  closedWeeks?: ClosedWeekRecord[];
+  error?: string;
+}> {
   try {
     const encryptedRaw = localStorage.getItem(E2EE_STORAGE_KEY);
     if (!encryptedRaw) {
       return { success: false, error: 'Tidak ada data terenkripsi yang ditemukan.' };
     }
     const payload = JSON.parse(encryptedRaw) as EncryptedPayload;
-    const decrypted = await decryptData<Debtor[]>(payload, passphrase);
+    const decrypted = await decryptData<unknown>(payload, passphrase);
+    const normalized = normalizeAppData(decrypted);
     sessionPassphrase = passphrase;
-    return { success: true, debtors: decrypted };
+    return { success: true, debtors: normalized.debtors, closedWeeks: normalized.closedWeeks };
   } catch (err) {
     return {
       success: false,
@@ -257,7 +295,7 @@ export async function verifyE2EEPassphrase(passphrase: string): Promise<boolean>
 
   try {
     const payload = JSON.parse(encryptedRaw) as EncryptedPayload;
-    await decryptData<Debtor[]>(payload, passphrase);
+    await decryptData<unknown>(payload, passphrase);
     sessionPassphrase = passphrase;
     return true;
   } catch {
@@ -268,14 +306,14 @@ export async function verifyE2EEPassphrase(passphrase: string): Promise<boolean>
 /**
  * Reset data back to initial seed data from photo
  */
-export function resetToSeedData(): Debtor[] {
+export function resetToSeedData(): AppDataPayload {
   if (typeof window !== 'undefined') {
     localStorage.removeItem(E2EE_SETTINGS_KEY);
     localStorage.removeItem(E2EE_STORAGE_KEY);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_DEBTORS_DATA));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_PAYLOAD));
   }
   sessionPassphrase = null;
-  return INITIAL_DEBTORS_DATA;
+  return SEED_PAYLOAD;
 }
 
 export const SETTINGS_STORAGE_KEY = 'PAYLATER_APP_SETTINGS_V1';
@@ -367,12 +405,12 @@ export function applyAppSettingsToDOM(settings: AppSettings): void {
   }
 }
 
-export function clearAllData(): Debtor[] {
+export function clearAllData(): AppDataPayload {
   if (typeof window !== 'undefined') {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(E2EE_SETTINGS_KEY);
     localStorage.removeItem(E2EE_STORAGE_KEY);
   }
   sessionPassphrase = null;
-  return [];
+  return { version: 2, debtors: [], closedWeeks: [] };
 }
