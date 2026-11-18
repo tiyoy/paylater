@@ -19,8 +19,9 @@ import {
   writeBatch,
   onSnapshot,
 } from 'firebase/firestore';
-import { Debtor, AppSettings, GoogleAccount } from './types';
+import { Debtor, AppSettings, GoogleAccount, ClosedWeekRecord } from './types';
 import { encryptData, decryptData, EncryptedPayload } from './crypto';
+import { normalizeAppData } from './appData';
 
 // Dynamically resolved Firebase credentials
 const firebaseConfig = {
@@ -203,16 +204,18 @@ export function subscribeToAuthChanges(
 export async function syncDebtorsToFirestore(
   uid: string,
   debtors: Debtor[],
+  closedWeeks: ClosedWeekRecord[],
   isEncrypted: boolean = false,
   passphrase: string | null = null
 ): Promise<{ success: boolean; syncTime: string }> {
   if (!uid) throw new Error('Pengguna belum login.');
 
   const syncTime = new Date().toISOString();
+  const payload = { version: 2 as const, debtors, closedWeeks };
 
-  let payloadData: any = debtors;
+  let payloadData: any = payload;
   if (isEncrypted && passphrase) {
-    payloadData = await encryptData(debtors, passphrase);
+    payloadData = await encryptData(payload, passphrase);
   }
 
   // 1. Save master aggregate document under /users/{uid}/data/debtors
@@ -224,6 +227,7 @@ export async function syncDebtorsToFirestore(
       isEncrypted: !!isEncrypted,
       updatedAt: syncTime,
       count: Array.isArray(debtors) ? debtors.length : 0,
+      version: 2,
       client:
         typeof navigator !== 'undefined'
           ? navigator.userAgent.substring(0, 50)
@@ -252,13 +256,16 @@ export async function syncDebtorsToFirestore(
 }
 
 /**
- * Fetch Debtors from Firestore under /users/{userId}/data/debtors
+ * Fetch full app payload (debtors + closed weeks) from Firestore under
+ * /users/{userId}/data/debtors. Dokumen lama berbentuk Debtor[] (v1)
+ * otomatis dinormalkan ke payload v2.
  */
-export async function fetchDebtorsFromFirestore(
+export async function fetchAppDataFromFirestore(
   uid: string,
   passphrase: string | null = null
 ): Promise<{
   debtors: Debtor[];
+  closedWeeks: ClosedWeekRecord[];
   isEncrypted: boolean;
   updatedAt: string | null;
 } | null> {
@@ -281,28 +288,33 @@ export async function fetchDebtorsFromFirestore(
         // Vault is locked, requires passphrase
         return {
           debtors: [],
+          closedWeeks: [],
           isEncrypted: true,
           updatedAt,
         };
       }
-      const decrypted = await decryptData<Debtor[]>(
+      const decrypted = await decryptData<unknown>(
         docData.data as EncryptedPayload,
         passphrase
       );
+      const normalized = normalizeAppData(decrypted);
       return {
-        debtors: decrypted || [],
+        debtors: normalized.debtors,
+        closedWeeks: normalized.closedWeeks,
         isEncrypted: true,
         updatedAt,
       };
     }
 
+    const normalized = normalizeAppData(docData.data);
     return {
-      debtors: (docData.data as Debtor[]) || [],
+      debtors: normalized.debtors,
+      closedWeeks: normalized.closedWeeks,
       isEncrypted: false,
       updatedAt,
     };
   } catch (error) {
-    console.warn('Error fetching debtors from Firestore:', error);
+    console.warn('Error fetching app data from Firestore:', error);
     return null;
   }
 }

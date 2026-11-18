@@ -5,7 +5,7 @@ import { normalizeAppData } from './appData';
 import {
   getCurrentUserId,
   syncDebtorsToFirestore,
-  fetchDebtorsFromFirestore,
+  fetchAppDataFromFirestore,
   syncSettingsToFirestore,
   fetchSettingsFromFirestore,
   getCachedGoogleUser,
@@ -205,14 +205,13 @@ export async function restoreFromCloud(): Promise<AppDataPayload | null> {
   if (!uid) return null;
 
   try {
-    const cloudData = await fetchDebtorsFromFirestore(uid, sessionPassphrase);
+    const cloudData = await fetchAppDataFromFirestore(uid, sessionPassphrase);
     if (cloudData && Array.isArray(cloudData.debtors) && cloudData.debtors.length > 0) {
-      const normalized = normalizeAppData({ debtors: cloudData.debtors });
-      await saveAppData(normalized.debtors, normalized.closedWeeks);
+      await saveAppData(cloudData.debtors, cloudData.closedWeeks);
       if (cloudData.updatedAt) {
         localStorage.setItem(LAST_SYNC_KEY, cloudData.updatedAt);
       }
-      return normalized;
+      return { version: 2, debtors: cloudData.debtors, closedWeeks: cloudData.closedWeeks };
     }
   } catch (err) {
     console.warn('Gagal memulihkan data dari cloud:', err);
