@@ -91,6 +91,10 @@ export async function loadInitialData(): Promise<{
       const parsed = JSON.parse(raw);
       const normalized = normalizeAppData(parsed);
       if (normalized.debtors.length > 0) {
+        // Migrasi persisten: bentuk lama (Debtor[]) langsung ditulis ulang sebagai payload V2
+        if (Array.isArray(parsed)) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+        }
         return { debtors: normalized.debtors, closedWeeks: normalized.closedWeeks, isE2EE: false, isLocked: false };
       }
     }
