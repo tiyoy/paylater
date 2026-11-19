@@ -26,6 +26,8 @@ Aplikasi pencatatan kasbon, piutang, dan paylater kantin/toko/kantor modern berb
   - **Kasir Seluler (Quick POS)**: Tombol sentuh cepat untuk kasir kantin/warung.
 - 📲 **PWA (Progressive Web App)**: Dapat diinstal langsung di layar utama smartphone (Android & iOS) maupun desktop (Windows, Mac, Linux) tanpa melalui App Store.
 - 📊 **Dashboard Analitik & Peringkat Debitur**: Statistik kas masuk, piutang aktif, rasio penagihan, serta peringkat kasbon terbanyak.
+- 🗓️ **Filter Periode Mingguan**: Pilih **Minggu Ini**, **Minggu Lalu**, **Semua**, atau minggu tertentu (Senin–Minggu) di Beranda dan Analitik. Angka kas masuk & item kasbon mengikuti periode, sedangkan piutang aktif dan jumlah debitur tetap global.
+- 📚 **Buku Mingguan (Tutup Buku & Arsip)**: Sub-tab di modal Analitik untuk menutup buku per minggu. Minggu tertutup menjadi arsip *read-only* (transaksi beku dan sisa hutang tetap terbawa ke minggu berikutnya), dapat diekspor ke CSV, diunduh sebagai snapshot JSON, diimpor kembali, atau dibuka kembali bila perlu koreksi.
 - 📄 **Ekspor & Impor**:
   - Ekspor data ke format **Excel / CSV**.
   - Backup penuh & restore file **JSON**.
@@ -88,7 +90,13 @@ npm run build
 npm start
 ```
 
-### 6. Deploy Otomatis ke Vercel Hobby via GitHub
+### 6. Menjalankan Test Otomatis
+```bash
+npm test
+```
+Perintah ini menjalankan seluruh unit test (`node:test` + `tsx`) untuk util minggu, agregasi periode, normalisasi payload, dan snapshot buku mingguan.
+
+### 7. Deploy Otomatis ke Vercel Hobby via GitHub
 
 Vercel mendukung Next.js, termasuk Route Handler, sehingga aplikasi ini dapat di-deploy tanpa mengubahnya menjadi static export. Paket **Hobby** gratis untuk proyek personal dan penggunaan nonkomersial; pastikan penggunaan Anda sesuai [ketentuan paket Hobby](https://vercel.com/docs/plans/hobby) dan batas kuotanya.
 
@@ -195,10 +203,15 @@ paylater-buku-kasbon-piutang-pwa/
 │   ├── DebtorTableView.tsx  # Tampilan tabel spreadsheet
 │   ├── DebtorKanbanView.tsx # Tampilan kanban status
 │   ├── QuickPosView.tsx     # Tampilan kasir sentuh cepat (POS)
+│   ├── PeriodFilter.tsx     # Pemilih periode minggu (Minggu Ini/Lalu/Semua/Tertentu)
+│   ├── WeeklyLedgerTab.tsx  # Sub-tab buku mingguan: tutup/buka buku, arsip, ekspor/impor
 │   └── SummaryCards.tsx     # Kartu metrik total piutang, kas masuk & statistik
 ├── lib/
 │   ├── firebase.ts          # Inisialisasi Firebase Auth & Cloud Firestore sync engine
 │   ├── storage.ts           # Offline-first storage, sync controller & theme DOM manager
+│   ├── weeks.ts             # Util minggu Senin–Minggu, label & validasi tutup buku
+│   ├── snapshot.ts          # Build/parse/merge snapshot mingguan JSON
+│   ├── appData.ts           # Normalisasi payload v1 → v2 (debtors + closedWeeks)
 │   ├── crypto.ts            # Enkripsi & dekripsi E2EE AES-GCM 256-bit
 │   ├── calculations.ts      # Penghitungan saldo, kategori & analitik kasbon
 │   └── types.ts             # Definisi TypeScript (Debtor, ThemeMode, AppSettings, dll.)
