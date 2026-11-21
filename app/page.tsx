@@ -1199,7 +1199,7 @@ export default function HomePage() {
       />
 
       <DebtorDetailModal
-        key={selectedDebtorForDetail?.id || 'no-debtor'}
+        key={selectedDebtorForDetail ? `detail-${selectedDebtorForDetail.id}` : 'detail-none'}
         isOpen={!!selectedDebtorForDetail}
         onClose={() => setSelectedDebtorForDetail(null)}
         debtor={selectedDebtorForDetail}
@@ -1306,7 +1306,7 @@ export default function HomePage() {
       />
 
       <DebtorQrModal
-        key={selectedDebtorForQr?.id || 'no-debtor'}
+        key={selectedDebtorForQr ? `qr-${selectedDebtorForQr.id}` : 'qr-none'}
         isOpen={!!selectedDebtorForQr}
         onClose={() => setSelectedDebtorForQr(null)}
         debtor={selectedDebtorForQr}
