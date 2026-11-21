@@ -267,6 +267,7 @@ export default function HomePage() {
       // Create new debtor
       const newId = `deb-${Date.now()}`;
       const now = new Date().toISOString();
+      const initialDate = localToday();
       const initialTransactions = [];
 
       if (initialExpression && initialExpression.trim()) {
@@ -274,7 +275,7 @@ export default function HomePage() {
         for (const item of parsed.items) {
           initialTransactions.push({
             id: `tx-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-            date: now.split('T')[0],
+            date: initialDate,
             description: item.name,
             expression: initialExpression,
             amount: item.subtotal,
@@ -283,6 +284,9 @@ export default function HomePage() {
           });
         }
       }
+
+      // Transaksi kasbon awal juga tidak boleh masuk minggu yang sudah ditutup.
+      if (initialTransactions.length > 0 && !assertDateOpen(initialDate)) return;
 
       const newDebtor: Debtor = {
         id: newId,
@@ -302,6 +306,10 @@ export default function HomePage() {
   };
 
   const handleDeleteDebtor = (debtorId: string) => {
+    const target = debtors.find((d) => d.id === debtorId);
+    const closedTx = target?.transactions.find((tx) => isDateInClosedWeek(tx.date, closedWeeks));
+    if (closedTx && !assertDateOpen(closedTx.date)) return;
+
     const updated = debtors.filter((d) => d.id !== debtorId);
     persistChanges(updated);
     if (selectedDebtorForDetail?.id === debtorId) {
@@ -322,7 +330,7 @@ export default function HomePage() {
       date?: string;
     }
   ) => {
-    const txDate = txData.date || new Date().toISOString().split('T')[0];
+    const txDate = txData.date || localToday();
     if (!assertDateOpen(txDate)) return;
 
     const updated = debtors.map((deb) => {
@@ -382,7 +390,7 @@ export default function HomePage() {
         break;
       }
     }
-    const nextDate = txData.date || existingDate || new Date().toISOString().split('T')[0];
+    const nextDate = txData.date || existingDate || localToday();
     if (existingDate && !assertDateOpen(existingDate)) return;
     if (!assertDateOpen(nextDate)) return;
 
@@ -429,7 +437,7 @@ export default function HomePage() {
       if (deb.id === debtorId && !hasTx) {
         const movedTx: Transaction = {
           id: transactionId,
-          date: txData.date || new Date().toISOString().split('T')[0],
+          date: txData.date || localToday(),
           dayLabel: txData.dayLabel,
           description: txData.description,
           expression: txData.expression,
@@ -485,7 +493,7 @@ export default function HomePage() {
       amount: bal.netDebt,
       type: 'payment',
       category: 'payment',
-      date: new Date().toISOString().split('T')[0],
+      date: localToday(),
     });
 
     fireConfetti();
@@ -565,7 +573,24 @@ export default function HomePage() {
 
 
   // CSV Import
-  const handleImportComplete = (importedDebtors: Debtor[], mode: 'merge' | 'overwrite') => {
+  const handleImportComplete = (
+    importedDebtors: Debtor[],
+    mode: 'merge' | 'overwrite'
+  ): boolean => {
+    // Overwrite menghapus seluruh riwayat transaksi, termasuk milik minggu tertutup.
+    if (mode === 'overwrite' && closedWeeks.length > 0) {
+      window.alert(
+        'Ada minggu yang sudah ditutup. Buka Kembali buku mingguan terlebih dahulu sebelum mengganti seluruh data.'
+      );
+      return false;
+    }
+
+    // Impor CSV membuat transaksi bertanggal hari ini; tolak bila hari ini termasuk minggu tertutup.
+    const closedTx = importedDebtors
+      .flatMap((debtor) => debtor.transactions)
+      .find((tx) => isDateInClosedWeek(tx.date, closedWeeks));
+    if (closedTx && !assertDateOpen(closedTx.date)) return false;
+
     if (mode === 'overwrite') {
       persistChanges(importedDebtors);
     } else {
@@ -590,6 +615,7 @@ export default function HomePage() {
       }
       persistChanges(Array.from(map.values()));
     }
+    return true;
   };
 
   // ===== Filter periode mingguan =====
@@ -865,7 +891,7 @@ export default function HomePage() {
                 category: cat,
                 expression: exp,
                 type: 'charge',
-                date: new Date().toISOString().split('T')[0],
+                date: localToday(),
               });
             }}
           />
@@ -1114,7 +1140,14 @@ export default function HomePage() {
         settings={appSettings}
         onSaveSettings={handleSaveSettings}
         debtors={debtors}
+        closedWeeks={closedWeeks}
         onImportComplete={(imported) => {
+          if (closedWeeks.length > 0) {
+            window.alert(
+              'Ada minggu yang sudah ditutup. Buka Kembali buku mingguan terlebih dahulu sebelum memulihkan backup lama.'
+            );
+            return;
+          }
           persistChanges(imported);
         }}
         onRestorePayload={(payload) => {

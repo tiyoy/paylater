@@ -58,6 +58,27 @@ export function buildWeeklySnapshot(
   };
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TX_TYPES = new Set<Transaction['type']>(['charge', 'payment', 'deposit']);
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isSnapshotTransaction(value: unknown): value is Transaction {
+  if (!value || typeof value !== 'object') return false;
+  const tx = value as Partial<Transaction>;
+  return (
+    typeof tx.id === 'string' &&
+    tx.id.length > 0 &&
+    typeof tx.date === 'string' &&
+    ISO_DATE_RE.test(tx.date) &&
+    isFiniteNumber(tx.amount) &&
+    typeof tx.type === 'string' &&
+    TX_TYPES.has(tx.type as Transaction['type'])
+  );
+}
+
 /**
  * Memvalidasi & mem-parse file snapshot JSON mingguan.
  */
@@ -79,12 +100,46 @@ export function parseWeeklySnapshot(
   if (obj.format !== WEEKLY_SNAPSHOT_FORMAT) {
     return { ok: false, error: 'File bukan snapshot buku mingguan PayLater.' };
   }
+  if (obj.snapshotVersion !== 1) {
+    return { ok: false, error: 'Versi snapshot tidak didukung.' };
+  }
   if (
     typeof obj.weekStart !== 'string' ||
     typeof obj.weekEnd !== 'string' ||
+    !ISO_DATE_RE.test(obj.weekStart) ||
+    !ISO_DATE_RE.test(obj.weekEnd) ||
+    obj.weekEnd < obj.weekStart ||
+    (obj.closedAt !== null && typeof obj.closedAt !== 'string') ||
     !Array.isArray(obj.perDebtor)
   ) {
     return { ok: false, error: 'File tidak valid: data minggu tidak lengkap.' };
+  }
+
+  const totals = obj.totals as Partial<ClosedWeekTotals> | undefined;
+  if (
+    !totals ||
+    !isFiniteNumber(totals.totalCharge) ||
+    !isFiniteNumber(totals.totalPayment) ||
+    !isFiniteNumber(totals.totalDeposit) ||
+    !isFiniteNumber(totals.transactionCount) ||
+    !isFiniteNumber(totals.activeDebtorCount)
+  ) {
+    return { ok: false, error: 'File tidak valid: ringkasan angka tidak lengkap.' };
+  }
+
+  for (const row of obj.perDebtor as unknown[]) {
+    if (!row || typeof row !== 'object') {
+      return { ok: false, error: 'File tidak valid: baris debitur tidak dikenal.' };
+    }
+    const debtorRow = row as Partial<WeeklySnapshotFile['perDebtor'][number]>;
+    if (typeof debtorRow.name !== 'string' || !Array.isArray(debtorRow.transactions)) {
+      return { ok: false, error: 'File tidak valid: data debitur tidak lengkap.' };
+    }
+    for (const tx of debtorRow.transactions as unknown[]) {
+      if (!isSnapshotTransaction(tx)) {
+        return { ok: false, error: 'File tidak valid: ada transaksi dengan format salah.' };
+      }
+    }
   }
 
   return { ok: true, snapshot: obj as WeeklySnapshotFile };
@@ -130,6 +185,8 @@ export function mergeWeeklySnapshot(
   let refusedTransactions = 0;
 
   for (const row of snapshot.perDebtor) {
+    if (!row || typeof row !== 'object') continue;
+
     let target =
       cloned.find((d) => d.id === row.debtorId) ??
       cloned.find((d) => d.name.toLowerCase() === String(row.name || '').toLowerCase());
@@ -149,8 +206,9 @@ export function mergeWeeklySnapshot(
       newDebtors++;
     }
 
-    for (const tx of row.transactions || []) {
-      if (!tx || !tx.id || !tx.date) {
+    const rowTransactions = Array.isArray(row.transactions) ? row.transactions : [];
+    for (const tx of rowTransactions) {
+      if (!isSnapshotTransaction(tx)) {
         refusedTransactions++;
         continue;
       }

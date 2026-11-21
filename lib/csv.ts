@@ -1,5 +1,6 @@
 import { Debtor, Transaction } from './types';
 import { calculateDebtorBalance, CATEGORY_META } from './calculations';
+import { localToday } from './weeks';
 
 /**
  * Escapes a cell value for standard CSV (RFC4180)
@@ -284,7 +285,7 @@ export function importDebtorsFromCSVRows(rows: string[][]): CSVImportResult {
     if (debtVal > 0) {
       debtor.transactions.push({
         id: `tx-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        date: new Date().toISOString().split('T')[0],
+        date: localToday(),
         description: itemDesc,
         amount: debtVal,
         type: 'charge',
@@ -295,7 +296,7 @@ export function importDebtorsFromCSVRows(rows: string[][]): CSVImportResult {
     if (paidVal > 0) {
       debtor.transactions.push({
         id: `tx-p-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        date: new Date().toISOString().split('T')[0],
+        date: localToday(),
         description: 'Pembayaran Impor',
         amount: paidVal,
         type: 'payment',

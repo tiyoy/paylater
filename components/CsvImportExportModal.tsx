@@ -27,7 +27,7 @@ interface CsvImportExportModalProps {
   onClose: () => void;
   debtors: Debtor[];
   closedWeeks: ClosedWeekRecord[];
-  onImportComplete: (importedDebtors: Debtor[], mode: 'merge' | 'overwrite') => void;
+  onImportComplete: (importedDebtors: Debtor[], mode: 'merge' | 'overwrite') => boolean;
 }
 
 export const CsvImportExportModal: React.FC<CsvImportExportModalProps> = ({
@@ -97,7 +97,16 @@ export const CsvImportExportModal: React.FC<CsvImportExportModalProps> = ({
       return;
     }
 
-    onImportComplete(result.debtors, importMode);
+    const applied = onImportComplete(result.debtors, importMode);
+    if (!applied) {
+      setImportStatus({
+        message:
+          'Impor dibatalkan karena ada minggu yang sudah ditutup. Buka Kembali buku mingguan terlebih dahulu.',
+        type: 'error',
+      });
+      return;
+    }
+
     setImportStatus({
       message: `Berhasil mengimpor ${result.debtors.length} debitur (${result.totalRowsProcessed} baris diproses).`,
       type: 'success',

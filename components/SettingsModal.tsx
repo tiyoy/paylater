@@ -25,7 +25,7 @@ import {
   Monitor,
   DownloadCloud,
 } from 'lucide-react';
-import { AppSettings, FontChoice, ColorPalette, ThemeMode, Debtor, AppDataPayload } from '@/lib/types';
+import { AppSettings, FontChoice, ColorPalette, ThemeMode, Debtor, AppDataPayload, ClosedWeekRecord } from '@/lib/types';
 import { FONT_OPTIONS, SYSTEM_FONT_FAMILY } from '@/lib/fonts';
 import { exportDebtorsToCSV, downloadCSV } from '@/lib/csv';
 import {
@@ -41,6 +41,7 @@ interface SettingsModalProps {
   settings: AppSettings;
   onSaveSettings: (newSettings: AppSettings) => void;
   debtors: Debtor[];
+  closedWeeks: ClosedWeekRecord[];
   onImportComplete: (imported: Debtor[]) => void;
   onRestorePayload?: (payload: AppDataPayload) => void;
   onResetSeedData: () => void;
@@ -57,6 +58,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   onSaveSettings,
   debtors,
+  closedWeeks,
   onImportComplete,
   onRestorePayload,
   onResetSeedData,
@@ -191,6 +193,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             exportedAt: new Date().toISOString(),
             storeName,
             ownerName,
+            closedWeeks,
             debtors,
           },
           null,
@@ -218,7 +221,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       try {
         const parsed = JSON.parse(event.target?.result as string);
         if (parsed && Array.isArray(parsed.debtors)) {
-          onImportComplete(parsed.debtors);
+          if (Array.isArray(parsed.closedWeeks) && onRestorePayload) {
+            onRestorePayload({
+              version: 2,
+              debtors: parsed.debtors,
+              closedWeeks: parsed.closedWeeks as ClosedWeekRecord[],
+            });
+          } else if (closedWeeks.length > 0) {
+            alert(
+              'File backup ini tidak memuat data buku mingguan. Buka Kembali buku mingguan terlebih dahulu sebelum memulihkan backup lama.'
+            );
+            return;
+          } else {
+            onImportComplete(parsed.debtors);
+          }
           if (parsed.storeName) setStoreName(parsed.storeName);
           if (parsed.ownerName) setOwnerName(parsed.ownerName);
           alert(`✅ Berhasil memulihkan ${parsed.debtors.length} data debitur dari file backup JSON!`);

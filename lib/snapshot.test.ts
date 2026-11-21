@@ -91,6 +91,30 @@ test('parseWeeklySnapshot menerima hasil build & menolak file tidak valid', () =
   assert.equal(parseWeeklySnapshot('bukan json').ok, false);
   assert.equal(parseWeeklySnapshot(JSON.stringify({ format: 'lain' })).ok, false);
   assert.equal(parseWeeklySnapshot(JSON.stringify({ format: 'paylater-weekly-snapshot' })).ok, false);
+
+  // Data dalam (totals / perDebtor / transaksi) juga harus valid agar tidak crash saat preview.
+  assert.equal(
+    parseWeeklySnapshot(JSON.stringify({ ...snap, totals: undefined })).ok,
+    false
+  );
+  assert.equal(
+    parseWeeklySnapshot(JSON.stringify({ ...snap, perDebtor: [null] })).ok,
+    false
+  );
+  assert.equal(
+    parseWeeklySnapshot(
+      JSON.stringify({
+        ...snap,
+        perDebtor: [
+          {
+            ...snap.perDebtor[0],
+            transactions: [{ ...snap.perDebtor[0].transactions[0], amount: '20000' }],
+          },
+        ],
+      })
+    ).ok,
+    false
+  );
 });
 
 test('mergeWeeklySnapshot idempoten & tidak memutasi input', () => {
