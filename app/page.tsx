@@ -22,12 +22,14 @@ import { QuickActionModal } from '@/components/QuickActionModal';
 import { RankingModal } from '@/components/RankingModal';
 import { SettingsModal } from '@/components/SettingsModal';
 
-import { Debtor, Transaction, LayoutMode, FilterStatus, SortOption, SyncState, TransactionCategory, AppSettings, ThemeMode } from '@/lib/types';
+import type { Debtor, Transaction, LayoutMode, FilterStatus, SortOption, SyncState, TransactionCategory, AppSettings, ThemeMode, ActionResult } from '@/lib/types';
 import {
   loadInitialData,
   saveDebtorsLocally,
   syncWithCloud,
+  reconcileWithCloud,
   restoreFromCloud,
+  pullSettingsFromCloud,
   enableE2EE,
   disableE2EE,
   unlockVault,
@@ -38,18 +40,21 @@ import {
   initSystemThemeWatcher,
   clearAllData,
   verifyE2EEPassphrase,
+  getLastSyncTime,
   DEFAULT_APP_SETTINGS,
 } from '@/lib/storage';
-import { subscribeToAuthChanges } from '@/lib/firebase';
+import { subscribeToAuthChanges, isFirebaseConfigured, FIREBASE_NOT_CONFIGURED_MESSAGE } from '@/lib/firebase';
 import { INITIAL_DEBTORS_DATA } from '@/lib/seedData';
 import { calculateDebtorBalance, calculateGlobalAnalytics } from '@/lib/calculations';
 import { parseExpression } from '@/lib/parser';
+import { toLocalDateString } from '@/lib/date';
 import { fireConfetti } from '@/lib/confetti';
-import { Zap, Plus, Sparkles, BookOpen, ShieldCheck, ArrowRight } from 'lucide-react';
+import { VaultLockScreen } from '@/components/VaultLockScreen';
+import { Zap, Plus, Sparkles, ArrowRight } from 'lucide-react';
 
 export default function HomePage() {
   const [debtors, setDebtors] = useState<Debtor[]>(INITIAL_DEBTORS_DATA);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [isReady, setIsReady] = useState(false);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('cards');
   const [appSettings, setAppSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
 
@@ -85,8 +90,22 @@ export default function HomePage() {
   const [isE2EEModalOpen, setIsE2EEModalOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
 
-  // Debounced auto-save & cloud sync timer
+  // Refs keep long-lived listeners fresh without re-subscribing on every edit
   const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const dataSourceRef = useRef<'seed' | 'local' | 'encrypted'>('seed');
+  const debtorsRef = useRef(debtors);
+
+  useEffect(() => {
+    debtorsRef.current = debtors;
+  }, [debtors]);
+
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
+
+  const applySyncStatus = (status: SyncState, time?: string) => {
+    setSyncState(status);
+    if (time) setLastSyncTime(time);
+  };
 
   // Initialize data on client mount
   useEffect(() => {
@@ -96,6 +115,8 @@ export default function HomePage() {
         setDebtors(data.debtors);
         setIsE2EE(data.isE2EE);
         setIsLocked(data.isLocked);
+        dataSourceRef.current = data.source;
+        setLastSyncTime(getLastSyncTime());
 
         // Load preferred layout from localStorage
         const savedLayout = localStorage.getItem('PAYLATER_LAYOUT');
@@ -107,6 +128,15 @@ export default function HomePage() {
         const settings = loadAppSettings();
         setAppSettings(settings);
         applyAppSettingsToDOM(settings);
+
+        // Without an account the ledger is local-only, not "tersinkron".
+        if (!settings.googleUser) {
+          setSyncState('offline');
+        }
+
+        // A locked E2EE vault never talks to the cloud: the local ledger is
+        // still undecrypted, so syncing would overwrite the backup with [].
+        if (data.isLocked) return;
 
         // If URL contains debtorId (e.g. from scanning a QR code), auto-open that debtor's details
         if (typeof window !== 'undefined') {
@@ -120,36 +150,58 @@ export default function HomePage() {
           }
         }
 
-        // Trigger initial cloud sync check if online and autoSync is enabled
+        // Reconcile before any upload: adopt a newer cloud backup instead of
+        // overwriting it with stale or demo data.
         if (typeof navigator !== 'undefined' && navigator.onLine && settings.autoSyncEnabled) {
-          syncWithCloud(data.debtors, (status, time) => {
-            setSyncState(status);
-            if (time) setLastSyncTime(time);
+          const result = await reconcileWithCloud(data.debtors, {
+            localIsSeed: data.source === 'seed',
+            onStatusChange: applySyncStatus,
           });
+          if (result.adoptedRemote) {
+            dataSourceRef.current = 'local';
+            setDebtors(result.debtors);
+            setSelectedDebtorForDetail((prev) =>
+              prev ? result.debtors.find((d) => d.id === prev.id) ?? null : null
+            );
+          } else if (result.pushed) {
+            dataSourceRef.current = 'local';
+          }
         }
       } catch (err) {
         console.warn('Initialization notice:', err);
       } finally {
-        setIsLoaded(true);
+        setIsReady(true);
       }
     }
     init();
   }, []);
 
-  // System Theme Watcher, Online/Offline Event Listener & Firebase Auth Listener
+  // System theme watcher
   useEffect(() => {
-    // 1. Theme watcher: dynamically updates when OS toggles dark/light mode
-    const cleanupWatcher = initSystemThemeWatcher(() => {
+    return initSystemThemeWatcher(() => {
       setAppSettings((prev) => ({ ...prev }));
     });
+  }, []);
 
-    // 2. Auto sync when device reconnects to internet
-    const handleOnline = () => {
-      if (appSettings.autoSyncEnabled) {
-        syncWithCloud(debtors, (status, time) => {
-          setSyncState(status);
-          if (time) setLastSyncTime(time);
-        });
+  // Auto sync when device reconnects to internet
+  useEffect(() => {
+    const handleOnline = async () => {
+      // Read fresh settings so a long-lived listener never uses stale values.
+      if (!loadAppSettings().autoSyncEnabled) return;
+
+      const result = await reconcileWithCloud(debtorsRef.current, {
+        localIsSeed: dataSourceRef.current === 'seed',
+        onStatusChange: applySyncStatus,
+      });
+
+      if (result.adoptedRemote) {
+        dataSourceRef.current = 'local';
+        setDebtors(result.debtors);
+        setSelectedDebtorForDetail((prev) =>
+          prev ? result.debtors.find((d) => d.id === prev.id) ?? null : null
+        );
+      } else if (result.pushed) {
+        dataSourceRef.current = 'local';
       }
     };
 
@@ -160,22 +212,38 @@ export default function HomePage() {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
-    // 3. Firebase Auth state listener
-    const unsubAuth = subscribeToAuthChanges((user) => {
-      setAppSettings((prev) => {
-        const updated = { ...prev, googleUser: user };
-        saveAppSettings(updated);
-        return updated;
-      });
-    });
-
     return () => {
-      cleanupWatcher();
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
-      unsubAuth();
     };
-  }, [debtors, appSettings.autoSyncEnabled]);
+  }, []);
+
+  // Firebase Auth listener (persist account state once per auth change)
+  useEffect(() => {
+    const unsubAuth = subscribeToAuthChanges((user) => {
+      // Merge into the persisted settings, never into an uninitialised default
+      // state (that would wipe theme/store profile on the first auth event).
+      const current = loadAppSettings();
+      const unchanged =
+        (current.googleUser?.uid ?? '') === (user?.uid ?? '') &&
+        (current.googleUser?.email ?? '') === (user?.email ?? '');
+      if (unchanged) return;
+
+      const updated: AppSettings = { ...current, googleUser: user };
+      setAppSettings(updated);
+      saveAppSettings(updated);
+    });
+
+    return () => unsubAuth();
+  }, []);
+
+  // Clear pending timers on unmount
+  useEffect(() => {
+    return () => {
+      if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
+      if (retryTimeoutRef.current) clearTimeout(retryTimeoutRef.current);
+    };
+  }, []);
 
   // Quick theme cycling (System -> Light -> Dark -> System)
   const handleCycleThemeMode = () => {
@@ -187,29 +255,115 @@ export default function HomePage() {
     saveAppSettings(updated);
   };
 
-  // Restore debtors from Firebase Firestore
-  const handleRestoreFromCloud = async () => {
-    const cloudDebtors = await restoreFromCloud();
-    if (cloudDebtors && cloudDebtors.length > 0) {
-      persistChanges(cloudDebtors);
+  // Trigger a manual cloud upload (returns a truthful result for the UI)
+  const handleTriggerSync = async (): Promise<ActionResult> => {
+    if (!isFirebaseConfigured) {
+      return { success: false, message: FIREBASE_NOT_CONFIGURED_MESSAGE };
+    }
+    if (isLocked) {
+      return {
+        success: false,
+        message: 'Brankas E2EE masih terkunci. Buka brankas terlebih dahulu.',
+      };
+    }
+
+    const ok = await syncWithCloud(debtorsRef.current, applySyncStatus);
+    return ok
+      ? { success: true, message: 'Sinkronisasi ke Cloud Firestore berhasil.' }
+      : {
+          success: false,
+          message: navigator.onLine
+            ? 'Sinkronisasi ditahan: backup cloud lebih baru atau terenkripsi, atau koneksi bermasalah. Data lokal tetap aman; gunakan Pulihkan dari Cloud atau buka brankas E2EE.'
+            : 'Mode offline: data tersimpan aman di perangkat lokal.',
+        };
+  };
+
+  // Restore debtors + settings from Firebase Firestore
+  const handleRestoreFromCloud = async (): Promise<ActionResult> => {
+    const result = await restoreFromCloud();
+    if (!result.success) {
+      return { success: false, message: result.error };
+    }
+
+    dataSourceRef.current = 'local';
+    persistChanges(result.debtors);
+
+    const settings = await pullSettingsFromCloud();
+    if (settings) {
+      setAppSettings(settings);
+      applyAppSettingsToDOM(settings);
+    }
+
+    return {
+      success: true,
+      message: `Berhasil memulihkan ${result.debtors.length} debitur dari Cloud Firestore.`,
+    };
+  };
+
+  // Called after Google login: adopt the cloud backup before uploading anything.
+  const handleCloudConnected = async (): Promise<void> => {
+    const result = await reconcileWithCloud(debtorsRef.current, {
+      localIsSeed: dataSourceRef.current === 'seed',
+      onStatusChange: applySyncStatus,
+    });
+
+    if (result.adoptedRemote) {
+      dataSourceRef.current = 'local';
+      setDebtors(result.debtors);
+      setSelectedDebtorForDetail((prev) =>
+        prev ? result.debtors.find((d) => d.id === prev.id) ?? null : null
+      );
+    } else if (result.pushed) {
+      dataSourceRef.current = 'local';
+    }
+
+    const settings = await pullSettingsFromCloud();
+    if (settings) {
+      setAppSettings(settings);
+      applyAppSettingsToDOM(settings);
     }
   };
 
   // Update localStorage and trigger cloud sync on changes
   const persistChanges = (newDebtors: Debtor[]) => {
+    if (isLocked) {
+      setStorageWarning('Brankas E2EE masih terkunci. Buka brankas sebelum mengubah data.');
+      return;
+    }
+
     setDebtors(newDebtors);
-    saveDebtorsLocally(newDebtors);
+    void saveDebtorsLocally(newDebtors).then((saved) => {
+      if (!saved) {
+        setStorageWarning(
+          'Gagal menyimpan ke perangkat (penyimpanan penuh atau brankas terkunci). Perubahan belum tersimpan.'
+        );
+      } else {
+        setStorageWarning(null);
+      }
+    });
+
+    // A new change supersedes any pending retry from an older snapshot.
+    if (retryTimeoutRef.current) {
+      clearTimeout(retryTimeoutRef.current);
+      retryTimeoutRef.current = null;
+    }
 
     // Debounce cloud sync
     if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
     setSyncState('syncing');
-
-    syncTimeoutRef.current = setTimeout(() => {
-      syncWithCloud(newDebtors, (status, time) => {
-        setSyncState(status);
-        if (time) setLastSyncTime(time);
+    const runSync = (attempt: number) => {
+      // Always push the latest ledger, never the snapshot captured when the
+      // retry was scheduled.
+      void syncWithCloud(debtorsRef.current, applySyncStatus).then((ok) => {
+        // Retry a couple of times after transient failures, but never fight
+        // over a newer cloud copy (conflict guard blocks the write).
+        if (!ok && typeof navigator !== 'undefined' && navigator.onLine && attempt < 2) {
+          retryTimeoutRef.current = setTimeout(() => runSync(attempt + 1), 10000);
+        }
       });
-    }, 1500);
+    };
+
+    syncTimeoutRef.current = setTimeout(() => runSync(0), 1500);
 
     // Keep selected debtor in sync if detail modal is open
     if (selectedDebtorForDetail) {
@@ -221,6 +375,14 @@ export default function HomePage() {
   const handleLayoutChange = (mode: LayoutMode) => {
     setLayoutMode(mode);
     localStorage.setItem('PAYLATER_LAYOUT', mode);
+  };
+
+  // Apply a data mutation against the latest in-memory ledger. Multi-item POS
+  // input calls this several times in one event, where React state is stale.
+  const applyDebtorsUpdate = (updater: (current: Debtor[]) => Debtor[]): Debtor[] => {
+    const next = updater(debtorsRef.current);
+    debtorsRef.current = next;
+    return next;
   };
 
   // Debtor Operations
@@ -249,7 +411,7 @@ export default function HomePage() {
         for (const item of parsed.items) {
           initialTransactions.push({
             id: `tx-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-            date: now.split('T')[0],
+            date: toLocalDateString(),
             description: item.name,
             expression: initialExpression,
             amount: item.subtotal,
@@ -297,31 +459,33 @@ export default function HomePage() {
       date?: string;
     }
   ) => {
-    const updated = debtors.map((deb) => {
-      if (deb.id !== debtorId) return deb;
+    const updated = applyDebtorsUpdate((current) =>
+      current.map((deb) => {
+        if (deb.id !== debtorId) return deb;
 
-      const newTx = {
-        id: `tx-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        date: txData.date || new Date().toISOString().split('T')[0],
-        dayLabel: txData.dayLabel,
-        description: txData.description,
-        expression: txData.expression,
-        amount: txData.amount,
-        type: txData.type,
-        category: txData.category,
-      };
+        const newTx = {
+          id: `tx-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          date: txData.date || toLocalDateString(),
+          dayLabel: txData.dayLabel,
+          description: txData.description,
+          expression: txData.expression,
+          amount: txData.amount,
+          type: txData.type,
+          category: txData.category,
+        };
 
-      const newTransactions = [...deb.transactions, newTx];
-      const tempDebtor = { ...deb, transactions: newTransactions };
-      const bal = calculateDebtorBalance(tempDebtor);
+        const newTransactions = [...deb.transactions, newTx];
+        const tempDebtor = { ...deb, transactions: newTransactions };
+        const bal = calculateDebtorBalance(tempDebtor);
 
-      return {
-        ...deb,
-        transactions: newTransactions,
-        status: bal.status,
-        updatedAt: new Date().toISOString(),
-      };
-    });
+        return {
+          ...deb,
+          transactions: newTransactions,
+          status: bal.status,
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
 
     persistChanges(updated);
 
@@ -389,7 +553,7 @@ export default function HomePage() {
       if (deb.id === debtorId && !hasTx) {
         const movedTx: Transaction = {
           id: transactionId,
-          date: txData.date || new Date().toISOString().split('T')[0],
+          date: txData.date || toLocalDateString(),
           dayLabel: txData.dayLabel,
           description: txData.description,
           expression: txData.expression,
@@ -441,7 +605,7 @@ export default function HomePage() {
       amount: bal.netDebt,
       type: 'payment',
       category: 'payment',
-      date: new Date().toISOString().split('T')[0],
+      date: toLocalDateString(),
     });
 
     fireConfetti();
@@ -480,12 +644,14 @@ export default function HomePage() {
         const key = imp.name.toLowerCase();
         if (map.has(key)) {
           const existing = map.get(key)!;
+          const transactions = [...existing.transactions, ...imp.transactions];
           map.set(key, {
             ...existing,
             phone: imp.phone || existing.phone,
             department: imp.department || existing.department,
             notes: imp.notes || existing.notes,
-            transactions: [...existing.transactions, ...imp.transactions],
+            transactions,
+            status: calculateDebtorBalance({ ...existing, transactions }).status,
             updatedAt: new Date().toISOString(),
           });
         } else {
@@ -563,6 +729,42 @@ export default function HomePage() {
   }, [debtors]);
 
   const globalAnalytics = useMemo(() => calculateGlobalAnalytics(debtors), [debtors]);
+
+  // Wait for local storage/theme/E2EE state before showing any ledger data, so
+  // demo seed rows never flash on a device that has real (or locked) data.
+  if (!isReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-xs font-semibold text-slate-400">
+        Memuat buku kasbon...
+      </div>
+    );
+  }
+
+  // A locked E2EE vault always wins: no ledger UI is rendered until it is unlocked.
+  if (isE2EE && isLocked) {
+    return (
+      <VaultLockScreen
+        storeName={appSettings.storeName}
+        onUnlock={async (passphrase) => {
+          const result = await unlockVault(passphrase);
+          if (result.success && result.debtors) {
+            setIsLocked(false);
+            dataSourceRef.current = 'local';
+            setDebtors(result.debtors);
+
+            const reconciled = await reconcileWithCloud(result.debtors, {
+              localIsSeed: false,
+              onStatusChange: applySyncStatus,
+            });
+            if (reconciled.adoptedRemote) {
+              setDebtors(reconciled.debtors);
+            }
+          }
+          return result;
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
@@ -650,6 +852,7 @@ export default function HomePage() {
         {layoutMode === 'cards' && (
           <DebtorCardView
             debtors={filteredDebtors}
+            senderName={appSettings.ownerName}
             onSelectDebtor={(d) => setSelectedDebtorForDetail(d)}
             onAddTransaction={(d, type) => {
               setQuickTxDebtorId(d.id);
@@ -670,6 +873,7 @@ export default function HomePage() {
         {layoutMode === 'table' && (
           <DebtorTableView
             debtors={filteredDebtors}
+            senderName={appSettings.ownerName}
             onSelectDebtor={(d) => setSelectedDebtorForDetail(d)}
             onAddTransaction={(d, type) => {
               setQuickTxDebtorId(d.id);
@@ -691,6 +895,7 @@ export default function HomePage() {
         {layoutMode === 'kanban' && (
           <DebtorKanbanView
             debtors={filteredDebtors}
+            senderName={appSettings.ownerName}
             onSelectDebtor={(d) => setSelectedDebtorForDetail(d)}
             onAddTransaction={(d, type) => {
               setQuickTxDebtorId(d.id);
@@ -709,14 +914,14 @@ export default function HomePage() {
         {layoutMode === 'quick-pos' && (
           <QuickPosView
             debtors={debtors}
-            onAddQuickTransaction={(debtorId, desc, amount, cat, exp) => {
+            onAddQuickTransaction={(debtorId, description, amount, category, type, expression) => {
               handleSaveTransaction(debtorId, {
-                description: desc,
+                description,
                 amount,
-                category: cat,
-                expression: exp,
-                type: 'charge',
-                date: new Date().toISOString().split('T')[0],
+                category,
+                expression,
+                type,
+                date: toLocalDateString(),
               });
             }}
           />
@@ -743,6 +948,24 @@ export default function HomePage() {
 
       {/* Offline Status Indicator */}
       <OfflineIndicator />
+
+      {storageWarning && (
+        <div
+          role="alert"
+          className="fixed bottom-24 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 rounded-xl border border-rose-500/40 bg-rose-950/95 px-4 py-3 text-xs font-semibold text-rose-100 shadow-2xl backdrop-blur"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <span>{storageWarning}</span>
+            <button
+              type="button"
+              onClick={() => setStorageWarning(null)}
+              className="shrink-0 rounded-lg bg-rose-500/20 px-2 py-0.5 font-bold text-rose-100 hover:bg-rose-500/30"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Modals */}
       <DebtorInputModal
@@ -772,6 +995,7 @@ export default function HomePage() {
       />
 
       <DebtorDetailModal
+        key={selectedDebtorForDetail?.id || 'no-debtor'}
         isOpen={!!selectedDebtorForDetail}
         onClose={() => setSelectedDebtorForDetail(null)}
         debtor={selectedDebtorForDetail}
@@ -802,6 +1026,8 @@ export default function HomePage() {
         onSettleFull={handleSettleFull}
         requirePassword={isE2EE}
         onVerifyE2EE={verifyE2EEPassphrase}
+        storeName={appSettings.storeName}
+        senderName={appSettings.ownerName}
       />
 
       <AnalyticsDashboard
@@ -826,18 +1052,20 @@ export default function HomePage() {
         isE2EE={isE2EE}
         isLocked={isLocked}
         onEnableE2EE={async (pass) => {
-          const ok = await enableE2EE(pass, debtors);
+          const ok = await enableE2EE(pass, debtorsRef.current);
           if (ok) {
             setIsE2EE(true);
             setIsLocked(false);
+            await syncWithCloud(debtorsRef.current, applySyncStatus);
           }
           return ok;
         }}
         onDisableE2EE={async () => {
-          const ok = await disableE2EE(debtors);
+          const ok = await disableE2EE(debtorsRef.current);
           if (ok) {
             setIsE2EE(false);
             setIsLocked(false);
+            await syncWithCloud(debtorsRef.current, applySyncStatus);
           }
           return ok;
         }}
@@ -856,21 +1084,18 @@ export default function HomePage() {
         onClose={() => setIsSyncModalOpen(false)}
         syncState={syncState}
         lastSyncTime={lastSyncTime}
-        onTriggerSync={async () => {
-          await syncWithCloud(debtors, (status, time) => {
-            setSyncState(status);
-            if (time) setLastSyncTime(time);
-          });
-        }}
+        onTriggerSync={handleTriggerSync}
         onRestoreFromCloud={handleRestoreFromCloud}
         googleUser={appSettings.googleUser}
         onOpenSettings={() => setIsSettingsModalOpen(true)}
       />
 
       <DebtorQrModal
+        key={selectedDebtorForQr?.id || 'no-debtor'}
         isOpen={!!selectedDebtorForQr}
         onClose={() => setSelectedDebtorForQr(null)}
         debtor={selectedDebtorForQr}
+        storeName={appSettings.storeName}
       />
 
       {/* Floating Bottom Navigation Bar */}
@@ -964,12 +1189,8 @@ export default function HomePage() {
         }}
         onResetSeedData={handleResetSeedData}
         onClearAllData={handleClearAllData}
-        onTriggerCloudSync={() => {
-          syncWithCloud(debtors, (status, time) => {
-            setSyncState(status);
-            if (time) setLastSyncTime(time);
-          });
-        }}
+        onTriggerCloudSync={handleTriggerSync}
+        onCloudConnected={handleCloudConnected}
         syncState={syncState}
         requirePassword={isE2EE}
         onVerifyE2EE={verifyE2EEPassphrase}

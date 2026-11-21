@@ -8,6 +8,7 @@
     "build": "node --max-http-header-size=65536 ./node_modules/next/dist/bin/next build",
     "start": "node --max-http-header-size=65536 ./node_modules/next/dist/bin/next start",
     "lint": "node ./node_modules/eslint/bin/eslint.js .",
+    "test": "node --import ./scripts/ts-resolve.mjs --test lib/parser.test.ts lib/qrcode.test.ts lib/csv.test.ts lib/date.test.ts lib/fonts.test.mjs",
     "clean": "node -e \"require('fs').rmSync('.next', { recursive: true, force: true })\""
   },
   "dependencies": {

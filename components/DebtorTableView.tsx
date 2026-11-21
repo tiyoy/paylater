@@ -17,6 +17,7 @@ interface DebtorTableViewProps {
   onShowQr: (debtor: Debtor) => void;
   requirePassword?: boolean;
   onVerifyE2EE?: (passphrase: string) => Promise<boolean>;
+  senderName?: string;
 }
 
 export const DebtorTableView: React.FC<DebtorTableViewProps> = ({
@@ -28,6 +29,7 @@ export const DebtorTableView: React.FC<DebtorTableViewProps> = ({
   onShowQr,
   requirePassword = false,
   onVerifyE2EE,
+  senderName = 'Kantin / Kasir',
 }) => {
   const [debtorToDelete, setDebtorToDelete] = useState<Debtor | null>(null);
 
@@ -155,7 +157,7 @@ export const DebtorTableView: React.FC<DebtorTableViewProps> = ({
                         <QrCode className="w-3.5 h-3.5" />
                       </button>
                       <button
-                        onClick={() => shareToWhatsApp(debtor)}
+                        onClick={() => shareToWhatsApp(debtor, senderName)}
                         className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-950 transition cursor-pointer"
                         title="Kirim Tagihan WhatsApp"
                       >

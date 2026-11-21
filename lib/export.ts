@@ -1,4 +1,4 @@
-import { Debtor } from './types';
+import type { Debtor } from './types';
 import { calculateDebtorBalance } from './calculations';
 import { formatRupiah } from './parser';
 

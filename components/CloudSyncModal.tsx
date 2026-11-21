@@ -4,23 +4,21 @@ import React, { useState } from 'react';
 import {
   X,
   Cloud,
-  CloudCheck,
-  CloudAlert,
   RefreshCw,
   HardDrive,
   DownloadCloud,
   ShieldCheck,
   User,
 } from 'lucide-react';
-import { SyncState, GoogleAccount } from '@/lib/types';
+import type { SyncState, GoogleAccount, ActionResult } from '@/lib/types';
 
 interface CloudSyncModalProps {
   isOpen: boolean;
   onClose: () => void;
   syncState: SyncState;
   lastSyncTime: string | null;
-  onTriggerSync: () => Promise<void>;
-  onRestoreFromCloud?: () => Promise<void>;
+  onTriggerSync: () => Promise<ActionResult>;
+  onRestoreFromCloud?: () => Promise<ActionResult>;
   googleUser?: GoogleAccount | null;
   onOpenSettings?: () => void;
 }
@@ -38,6 +36,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
   const [isSyncing, setIsSyncing] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState('');
+  const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success');
 
   if (!isOpen) return null;
 
@@ -45,10 +44,14 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
     setIsSyncing(true);
     setSyncFeedback('');
     try {
-      await onTriggerSync();
-      setSyncFeedback('✅ Sinkronisasi ke Cloud Firestore berhasil!');
-    } catch {
-      setSyncFeedback('⚡ Sinkronisasi cloud tertunda (tersimpan aman di lokal).');
+      const result = await onTriggerSync();
+      setFeedbackType(result.success ? 'success' : 'error');
+      setSyncFeedback(`${result.success ? '✅' : '⚠️'} ${result.message}`);
+    } catch (err) {
+      setFeedbackType('error');
+      setSyncFeedback(
+        '⚠️ ' + (err instanceof Error ? err.message : 'Sinkronisasi gagal. Data lokal tetap aman.')
+      );
     } finally {
       setIsSyncing(false);
     }
@@ -59,10 +62,14 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
     setIsRestoring(true);
     setSyncFeedback('');
     try {
-      await onRestoreFromCloud();
-      setSyncFeedback('✅ Berhasil memulihkan data dari Cloud Firestore!');
-    } catch (err: any) {
-      setSyncFeedback('⚠️ ' + (err.message || 'Gagal memulihkan dari cloud'));
+      const result = await onRestoreFromCloud();
+      setFeedbackType(result.success ? 'success' : 'error');
+      setSyncFeedback(`${result.success ? '✅' : '⚠️'} ${result.message}`);
+    } catch (err) {
+      setFeedbackType('error');
+      setSyncFeedback(
+        '⚠️ ' + (err instanceof Error ? err.message : 'Gagal memulihkan dari cloud')
+      );
     } finally {
       setIsRestoring(false);
     }
@@ -154,6 +161,8 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
                   ? 'Tersinkron Otomatis'
                   : syncState === 'syncing'
                   ? 'Sedang Menyinkronkan...'
+                  : syncState === 'pending'
+                  ? 'Tertunda (perlu koneksi/restore)'
                   : 'Mode Offline'}
               </span>
             </div>
@@ -189,7 +198,13 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
         </p>
 
         {syncFeedback && (
-          <div className="mt-3 p-2.5 rounded-lg bg-green-500/20 text-green-300 text-xs font-semibold text-center border border-green-500/30">
+          <div
+            className={`mt-3 p-2.5 rounded-lg text-xs font-semibold text-center border ${
+              feedbackType === 'success'
+                ? 'bg-green-500/20 text-green-300 border-green-500/30'
+                : 'bg-rose-500/20 text-rose-200 border-rose-500/30'
+            }`}
+          >
             {syncFeedback}
           </div>
         )}

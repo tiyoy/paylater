@@ -4,15 +4,11 @@ import React, { useState, useMemo } from 'react';
 import {
   Trophy,
   X,
-  Medal,
   TrendingUp,
-  Banknote,
   Wallet,
   ShoppingBag,
   ArrowRight,
   Flame,
-  Award,
-  Crown,
 } from 'lucide-react';
 import { Debtor } from '@/lib/types';
 import { calculateDebtorBalance } from '@/lib/calculations';

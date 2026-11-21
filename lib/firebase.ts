@@ -6,7 +6,8 @@ import {
   browserPopupRedirectResolver,
   signOut,
   onAuthStateChanged,
-  User,
+  type Auth,
+  type User,
 } from 'firebase/auth';
 import {
   getFirestore,
@@ -16,59 +17,68 @@ import {
   getDoc,
   setDoc,
   collection,
+  getDocs,
   writeBatch,
-  onSnapshot,
+  type Firestore,
 } from 'firebase/firestore';
-import { Debtor, AppSettings, GoogleAccount } from './types';
-import { encryptData, decryptData, EncryptedPayload } from './crypto';
+import type { Debtor, AppSettings, GoogleAccount } from './types';
+import { encryptData, decryptData } from './crypto';
+import type { EncryptedPayload } from './crypto';
 
-// Dynamically resolved Firebase credentials
+// Firebase credentials must come from the environment. Never ship a fallback
+// project: that would silently store users' ledgers in someone else's project.
 const firebaseConfig = {
-  apiKey:
-    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
-    'AIzaSyDpQ8ORO2s7087CD0oBY3EiRuhO20vgALY',
-  authDomain:
-    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
-    'rpp-guru-ai.firebaseapp.com',
-  projectId:
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
-    'rpp-guru-ai',
-  storageBucket:
-    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ||
-    'rpp-guru-ai.firebasestorage.app',
-  messagingSenderId:
-    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ||
-    '979370833147',
-  appId:
-    process.env.NEXT_PUBLIC_FIREBASE_APP_ID ||
-    '1:979370833147:web:2bf90d9c1fe769fa04ec5e',
-  measurementId:
-    process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || '',
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || '',
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || '',
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '',
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || '',
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '',
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || '',
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || '',
 };
 
-// Initialize Firebase App
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+export const FIREBASE_NOT_CONFIGURED_MESSAGE =
+  'Firebase belum dikonfigurasi. Isi variabel NEXT_PUBLIC_FIREBASE_* pada .env.local.';
+
+export const isFirebaseConfigured = Boolean(
+  firebaseConfig.apiKey &&
+    firebaseConfig.authDomain &&
+    firebaseConfig.projectId &&
+    firebaseConfig.appId
+);
+
+let authInstance: Auth | null = null;
+let dbInstance: Firestore | null = null;
+
+if (isFirebaseConfigured) {
+  const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+  authInstance = getAuth(app);
+
+  // Silence internal Firestore logs in console
+  setLogLevel('silent');
+
+  try {
+    dbInstance = initializeFirestore(app, {
+      experimentalAutoDetectLongPolling: true,
+    });
+  } catch {
+    dbInstance = getFirestore(app);
+  }
+}
+
+export const auth = authInstance;
+export const db = dbInstance;
 
 // Auth & Google Provider
-export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({
   prompt: 'select_account',
 });
 
-// Silence internal Firestore logs in console
-setLogLevel('silent');
-
-// Firestore initialization with auto long polling
-let firestoreDb;
-try {
-  firestoreDb = initializeFirestore(app, {
-    experimentalAutoDetectLongPolling: true,
-  });
-} catch {
-  firestoreDb = getFirestore(app);
+function requireDb(): Firestore {
+  if (!db) throw new Error(FIREBASE_NOT_CONFIGURED_MESSAGE);
+  return db;
 }
-export const db = firestoreDb;
 
 export const CACHED_USER_KEY = 'PAYLATER_CACHED_GOOGLE_USER';
 
@@ -76,7 +86,10 @@ export const CACHED_USER_KEY = 'PAYLATER_CACHED_GOOGLE_USER';
  * Get current authenticated user UID or cached offline UID
  */
 export function getCurrentUserId(): string | null {
-  if (auth.currentUser?.uid) {
+  // Without Firebase config there is no account to sync to; cached credentials
+  // from an older build must not make the app pretend cloud sync is available.
+  if (!isFirebaseConfigured) return null;
+  if (auth?.currentUser?.uid) {
     return auth.currentUser.uid;
   }
   if (typeof window !== 'undefined') {
@@ -97,7 +110,7 @@ export function getCurrentUserId(): string | null {
  * Get cached user object for instant offline-first rendering
  */
 export function getCachedGoogleUser(): GoogleAccount | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined' || !isFirebaseConfigured) return null;
   try {
     const raw = localStorage.getItem(CACHED_USER_KEY);
     if (raw) {
@@ -113,12 +126,12 @@ export function getCachedGoogleUser(): GoogleAccount | null {
  * Sign in using Google Popup (Firebase Auth)
  */
 export async function signInWithGoogle(): Promise<GoogleAccount> {
+  if (!auth) {
+    throw new Error(FIREBASE_NOT_CONFIGURED_MESSAGE);
+  }
+
   try {
-    const result = await signInWithPopup(
-      auth,
-      googleProvider,
-      browserPopupRedirectResolver
-    );
+    const result = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
     const user = result.user;
 
     const account: GoogleAccount = {
@@ -153,7 +166,7 @@ export async function signInWithGoogle(): Promise<GoogleAccount> {
  */
 export async function logOutFromGoogle(): Promise<void> {
   try {
-    await signOut(auth);
+    if (auth) await signOut(auth);
   } catch (err) {
     console.warn('Sign out warning:', err);
   } finally {
@@ -170,6 +183,11 @@ export async function logOutFromGoogle(): Promise<void> {
 export function subscribeToAuthChanges(
   callback: (user: GoogleAccount | null) => void
 ): () => void {
+  if (!auth) {
+    callback(null);
+    return () => {};
+  }
+
   return onAuthStateChanged(auth, (firebaseUser: User | null) => {
     if (firebaseUser) {
       const account: GoogleAccount = {
@@ -207,16 +225,20 @@ export async function syncDebtorsToFirestore(
   passphrase: string | null = null
 ): Promise<{ success: boolean; syncTime: string }> {
   if (!uid) throw new Error('Pengguna belum login.');
+  const firestore = requireDb();
 
   const syncTime = new Date().toISOString();
 
   let payloadData: any = debtors;
-  if (isEncrypted && passphrase) {
+  if (isEncrypted) {
+    if (!passphrase) {
+      throw new Error('Vault terkunci: kata sandi E2EE diperlukan untuk sinkronisasi.');
+    }
     payloadData = await encryptData(debtors, passphrase);
   }
 
   // 1. Save master aggregate document under /users/{uid}/data/debtors
-  const dataDocRef = doc(db, 'users', uid, 'data', 'debtors');
+  const dataDocRef = doc(firestore, 'users', uid, 'data', 'debtors');
   await setDoc(
     dataDocRef,
     {
@@ -232,23 +254,84 @@ export async function syncDebtorsToFirestore(
     { merge: true }
   );
 
-  // 2. If not encrypted, also synchronize individual debtor documents for granular view
-  if (!isEncrypted && Array.isArray(debtors) && debtors.length > 0) {
+  // 2. Encrypted mode must not leave plaintext debtor documents behind. Remove
+  // any granular docs written before E2EE was enabled.
+  if (isEncrypted) {
     try {
-      const batch = writeBatch(db);
-      // Batch up to 400 documents to stay well within Firestore limit of 500
-      const slice = debtors.slice(0, 400);
-      slice.forEach((debtor) => {
-        const debtorDocRef = doc(db, 'users', uid, 'debtors', debtor.id);
-        batch.set(debtorDocRef, { ...debtor, syncedAt: syncTime }, { merge: true });
-      });
-      await batch.commit();
+      const existingSnap = await getDocs(collection(firestore, 'users', uid, 'debtors'));
+      for (let i = 0; i < existingSnap.docs.length; i += 400) {
+        const deleteBatch = writeBatch(firestore);
+        for (const stale of existingSnap.docs.slice(i, i + 400)) {
+          deleteBatch.delete(stale.ref);
+        }
+        await deleteBatch.commit();
+      }
+    } catch (cleanupErr) {
+      console.warn('Encrypted sync cleanup notice:', cleanupErr);
+    }
+  }
+
+  // 3. If not encrypted, also synchronize individual debtor documents for granular view
+  if (!isEncrypted && Array.isArray(debtors)) {
+    try {
+      // Upsert in batches to stay within the Firestore limit of 500 writes
+      for (let i = 0; i < debtors.length; i += 400) {
+        const batch = writeBatch(firestore);
+        for (const debtor of debtors.slice(i, i + 400)) {
+          const debtorDocRef = doc(firestore, 'users', uid, 'debtors', debtor.id);
+          batch.set(debtorDocRef, { ...debtor, syncedAt: syncTime }, { merge: true });
+        }
+        await batch.commit();
+      }
+
+      // Remove granular documents that no longer exist locally
+      const existingSnap = await getDocs(collection(firestore, 'users', uid, 'debtors'));
+      const incomingIds = new Set(debtors.map((debtor) => debtor.id));
+      const staleDocs = existingSnap.docs.filter((snap) => !incomingIds.has(snap.id));
+      for (let i = 0; i < staleDocs.length; i += 400) {
+        const deleteBatch = writeBatch(firestore);
+        for (const stale of staleDocs.slice(i, i + 400)) {
+          deleteBatch.delete(stale.ref);
+        }
+        await deleteBatch.commit();
+      }
     } catch (batchErr) {
       console.warn('Batch write notice:', batchErr);
     }
   }
 
   return { success: true, syncTime };
+}
+
+export interface CloudSyncSnapshot {
+  exists: boolean;
+  updatedAt: string | null;
+  isEncrypted: boolean;
+  count: number | null;
+}
+
+/**
+ * Cheap metadata read (no decryption) used for conflict detection.
+ */
+export async function fetchCloudSyncSnapshot(uid: string): Promise<CloudSyncSnapshot | null> {
+  if (!uid) return null;
+  try {
+    const firestore = requireDb();
+    const snap = await getDoc(doc(firestore, 'users', uid, 'data', 'debtors'));
+    if (!snap.exists()) {
+      return { exists: false, updatedAt: null, isEncrypted: false, count: null };
+    }
+    const docData = snap.data();
+    return {
+      exists: true,
+      updatedAt: docData.updatedAt || null,
+      isEncrypted: !!docData.isEncrypted,
+      count: typeof docData.count === 'number' ? docData.count : null,
+    };
+  } catch (error) {
+    console.warn('Error reading cloud sync metadata:', error);
+    return null;
+  }
 }
 
 /**
@@ -265,7 +348,8 @@ export async function fetchDebtorsFromFirestore(
   if (!uid) return null;
 
   try {
-    const dataDocRef = doc(db, 'users', uid, 'data', 'debtors');
+    const firestore = requireDb();
+    const dataDocRef = doc(firestore, 'users', uid, 'data', 'debtors');
     const docSnap = await getDoc(dataDocRef);
 
     if (!docSnap.exists()) {
@@ -278,26 +362,23 @@ export async function fetchDebtorsFromFirestore(
 
     if (isEncrypted) {
       if (!passphrase) {
-        // Vault is locked, requires passphrase
-        return {
-          debtors: [],
-          isEncrypted: true,
-          updatedAt,
-        };
+        // Cannot decrypt: returning an empty ledger would look like a valid
+        // empty backup and could wipe local data on restore.
+        return null;
       }
       const decrypted = await decryptData<Debtor[]>(
         docData.data as EncryptedPayload,
         passphrase
       );
       return {
-        debtors: decrypted || [],
+        debtors: Array.isArray(decrypted) ? decrypted : [],
         isEncrypted: true,
         updatedAt,
       };
     }
 
     return {
-      debtors: (docData.data as Debtor[]) || [],
+      debtors: Array.isArray(docData.data) ? (docData.data as Debtor[]) : [],
       isEncrypted: false,
       updatedAt,
     };
@@ -314,7 +395,7 @@ export async function syncSettingsToFirestore(
   uid: string,
   settings: AppSettings
 ): Promise<void> {
-  if (!uid) return;
+  if (!uid || !db) return;
   try {
     const settingsDocRef = doc(db, 'users', uid, 'settings', 'config');
     await setDoc(
@@ -341,7 +422,7 @@ export async function syncSettingsToFirestore(
 export async function fetchSettingsFromFirestore(
   uid: string
 ): Promise<Partial<AppSettings> | null> {
-  if (!uid) return null;
+  if (!uid || !db) return null;
   try {
     const settingsDocRef = doc(db, 'users', uid, 'settings', 'config');
     const snap = await getDoc(settingsDocRef);
@@ -353,4 +434,3 @@ export async function fetchSettingsFromFirestore(
   }
   return null;
 }
-

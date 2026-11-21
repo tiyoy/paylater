@@ -82,6 +82,11 @@ export type { FontChoice } from './fonts';
 export type ColorPalette = 'emerald' | 'amber' | 'indigo' | 'rose' | 'cyan' | 'monochrome';
 export type ThemeMode = 'light' | 'dark' | 'system';
 
+export interface ActionResult {
+  success: boolean;
+  message: string;
+}
+
 export interface GoogleAccount {
   uid?: string;
   email: string;

@@ -5,6 +5,7 @@ import { X, Plus, Banknote, Sparkles, Calendar, Tag, Wallet, Pencil } from 'luci
 import { Debtor, Transaction, TransactionCategory } from '@/lib/types';
 import { parseExpression, formatRupiah } from '@/lib/parser';
 import { calculateDebtorBalance } from '@/lib/calculations';
+import { toLocalDateString } from '@/lib/date';
 
 interface QuickAddTransactionModalProps {
   isOpen: boolean;
@@ -128,7 +129,7 @@ export const QuickAddTransactionModal: React.FC<QuickAddTransactionModalProps> =
       type: txType,
       category: resolvedCategory,
       dayLabel: dayLabel.trim() || undefined,
-      date: transactionToEdit?.date || new Date().toISOString().split('T')[0],
+      date: transactionToEdit?.date || toLocalDateString(),
     };
 
     if (transactionToEdit && onEditTransaction) {

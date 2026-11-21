@@ -18,10 +18,9 @@ service cloud.firestore {
       }
     }
 
-    // Connection test document
+    // Connection test document (authenticated users only)
     match /test/{testId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read, write: if isSignedIn();
     }
   }
 }

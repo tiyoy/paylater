@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import { X, TrendingUp, PieChart, Users, Award, ShieldAlert, FileDown } from 'lucide-react';
+import { X, TrendingUp, PieChart, Award, FileDown } from 'lucide-react';
 import { Debtor } from '@/lib/types';
-import { calculateGlobalAnalytics, CATEGORY_META } from '@/lib/calculations';
+import { calculateGlobalAnalytics } from '@/lib/calculations';
 import { formatRupiah, formatCompactRupiah } from '@/lib/parser';
 import { downloadCSV, exportDebtorsToCSV } from '@/lib/csv';
 

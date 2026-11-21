@@ -74,7 +74,7 @@ NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=
 NEXT_PUBLIC_FIREBASE_DATABASE_ID=(default)
 ```
 
-> **Catatan:** Jika belum memiliki konfigurasi Firebase sendiri, aplikasi secara otomatis menggunakan konfigurasi bawaan yang siap pakai untuk pengujian langsung.
+> **Catatan:** Aplikasi **tidak** memakai kredensial Firebase cadangan. Tanpa `.env.local`, aplikasi tetap berjalan penuh secara offline (Local Storage), tetapi fitur login/cloud dinonaktifkan sampai variabel `NEXT_PUBLIC_FIREBASE_*` diisi. Ini mencegah data pengguna tersimpan tanpa sengaja di proyek Firebase milik pihak lain.
 
 ### 4. Menjalankan Aplikasi (Mode Pengembangan)
 ```bash
@@ -88,7 +88,13 @@ npm run build
 npm start
 ```
 
-### 6. Deploy Otomatis ke Vercel Hobby via GitHub
+### 6. Menjalankan Tes
+```bash
+npm test
+```
+Tes berjalan memakai test runner bawaan Node (tanpa dependensi tambahan). Loader `scripts/ts-resolve.mjs` membuat import TypeScript tanpa ekstensi dapat dijalankan langsung oleh `node --test`.
+
+### 7. Deploy Otomatis ke Vercel Hobby via GitHub
 
 Vercel mendukung Next.js, termasuk Route Handler, sehingga aplikasi ini dapat di-deploy tanpa mengubahnya menjadi static export. Paket **Hobby** gratis untuk proyek personal dan penggunaan nonkomersial; pastikan penggunaan Anda sesuai [ketentuan paket Hobby](https://vercel.com/docs/plans/hobby) dan batas kuotanya.
 
@@ -123,7 +129,8 @@ Pilih environment yang sesuai, minimal **Production**; tambahkan **Preview** dan
 
 - Tambahkan domain produksi Vercel (contoh: `nama-proyek.vercel.app`, atau domain kustom) ke **Firebase Console → Authentication → Settings → Authorized domains** agar login Google dapat digunakan.
 - Pastikan Authentication dan Cloud Firestore aktif pada proyek Firebase yang sama dengan nilai environment Vercel.
-- Sinkronisasi data lintas perangkat tersimpan melalui Firestore saat pengguna login. Endpoint fallback `app/api/sync/route.ts` menyimpan data hanya di memori proses server; jangan mengandalkannya sebagai penyimpanan awan permanen untuk pengguna yang belum login.
+- Sinkronisasi data lintas perangkat tersimpan melalui Firestore saat pengguna login. Tidak ada endpoint server cadangan: tanpa login, data hanya tersimpan di perangkat (offline-first) dan tidak dikirim ke mana pun.
+- Saat login di perangkat baru, aplikasi membaca backup cloud terlebih dahulu dan tidak menimpa backup yang lebih baru. Jika cloud berisi data yang lebih baru dari perangkat, unggahan otomatis ditahan; gunakan tombol **Pulihkan dari Cloud** untuk mengambilnya.
 - Aturan Firestore tetap di-deploy terpisah setelah memilih proyek Firebase yang benar:
 
   ```bash
@@ -186,7 +193,6 @@ paylater-buku-kasbon-piutang-pwa/
 │   ├── layout.tsx           # Root layout, meta PWA & script inisialisasi tema instan
 │   ├── manifest.ts          # Konfigurasi PWA Manifest
 │   ├── page.tsx             # Halaman utama & orkestrasi sync/tema/auth
-│   └── api/sync/            # Endpoint fallback server backup
 ├── components/
 │   ├── Header.tsx           # Navigasi atas, quick theme switch & status Google user
 │   ├── SettingsModal.tsx    # Modal pengaturan tema sistem, Google Auth, font & data
