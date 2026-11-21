@@ -1,6 +1,6 @@
-import { Debtor, Transaction } from './types';
+import type { Debtor, Transaction } from './types';
 import { calculateDebtorBalance, CATEGORY_META } from './calculations';
-import { localToday } from './weeks';
+import { toLocalDateString } from './date';
 
 /**
  * Escapes a cell value for standard CSV (RFC4180)
@@ -72,7 +72,14 @@ export function exportDebtorsToCSV(debtors: Debtor[]): string {
 
   const rows = debtors.map((deb) => {
     const bal = calculateDebtorBalance(deb);
-    const statusLabel = bal.status === 'paid' ? 'LUNAS' : bal.status === 'partial' ? 'SEBAGIAN' : 'BELUM BAYAR';
+    const statusLabel =
+      bal.status === 'paid'
+        ? 'LUNAS'
+        : bal.status === 'partial'
+        ? 'SEBAGIAN'
+        : bal.status === 'deposit'
+        ? 'DEPOSIT'
+        : 'BELUM BAYAR';
     return [
       escapeCSV(deb.id),
       escapeCSV(deb.name),
@@ -122,7 +129,13 @@ export function exportTransactionsToCSV(debtors: Debtor[]): string {
           escapeCSV(tx.description),
           escapeCSV(tx.expression || ''),
           escapeCSV(tx.category),
-          escapeCSV(tx.type === 'payment' ? 'PEMBAYARAN' : 'KASBON'),
+          escapeCSV(
+            tx.type === 'payment'
+              ? 'PEMBAYARAN'
+              : tx.type === 'deposit'
+              ? 'DEPOSIT'
+              : 'KASBON'
+          ),
           escapeCSV(tx.amount),
         ].join(',')
       );
@@ -207,6 +220,41 @@ export function parseCSVText(text: string): string[][] {
   return rows;
 }
 
+/**
+ * Parses spreadsheet amounts that may use Indonesian formatting:
+ * "15.000" -> 15000, "1.500,50" -> 1500.5, "Rp 20.000" -> 20000.
+ */
+export function parseCSVAmount(val: string): number {
+  if (!val) return 0;
+
+  let cleaned = val.replace(/[^0-9.,-]/g, '').trim();
+  if (!cleaned) return 0;
+
+  const hasComma = cleaned.includes(',');
+  const hasDot = cleaned.includes('.');
+
+  if (hasComma && hasDot) {
+    // The right-most separator is the decimal separator.
+    if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
+      cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+    } else {
+      cleaned = cleaned.replace(/,/g, '');
+    }
+  } else if (hasComma) {
+    cleaned = cleaned.replace(',', '.');
+  } else if (hasDot) {
+    const parts = cleaned.split('.');
+    const looksLikeThousands =
+      parts.length > 1 && parts.slice(1).every((part) => part.length === 3);
+    if (looksLikeThousands) {
+      cleaned = parts.join('');
+    }
+  }
+
+  const num = parseFloat(cleaned);
+  return Number.isFinite(num) ? Math.abs(num) : 0;
+}
+
 export interface CSVImportResult {
   debtors: Debtor[];
   errors: string[];
@@ -274,9 +322,7 @@ export function importDebtorsFromCSVRows(rows: string[][]): CSVImportResult {
     const itemDesc = descIdx !== -1 && row[descIdx] ? row[descIdx].trim() : 'Saldo Impor CSV';
 
     const parseNum = (val: string) => {
-      const cleaned = val.replace(/[^0-9.-]/g, '');
-      const num = parseFloat(cleaned);
-      return isNaN(num) ? 0 : Math.abs(num);
+      return parseCSVAmount(val);
     };
 
     const debtVal = parseNum(debtAmountStr);
@@ -285,7 +331,7 @@ export function importDebtorsFromCSVRows(rows: string[][]): CSVImportResult {
     if (debtVal > 0) {
       debtor.transactions.push({
         id: `tx-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        date: localToday(),
+        date: toLocalDateString(),
         description: itemDesc,
         amount: debtVal,
         type: 'charge',
@@ -296,7 +342,7 @@ export function importDebtorsFromCSVRows(rows: string[][]): CSVImportResult {
     if (paidVal > 0) {
       debtor.transactions.push({
         id: `tx-p-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        date: localToday(),
+        date: toLocalDateString(),
         description: 'Pembayaran Impor',
         amount: paidVal,
         type: 'payment',

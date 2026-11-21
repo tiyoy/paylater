@@ -1,8 +1,7 @@
-import QRCode from 'qrcode';
-import { Debtor } from './types';
+import type { Debtor } from './types';
 import { calculateDebtorBalance } from './calculations';
 import { formatRupiah } from './parser';
-import { generateWhatsAppMessage } from './export';
+import { cleanWhatsAppPhone, generateWhatsAppMessage } from './export';
 
 export type QRContentType = 'link' | 'whatsapp' | 'text' | 'qris';
 
@@ -33,7 +32,7 @@ export function getDebtorQRContent(
     case 'whatsapp': {
       const waText = generateWhatsAppMessage(debtor, merchantName);
       const encoded = encodeURIComponent(waText);
-      const phone = debtor.phone ? debtor.phone.replace(/[^0-9]/g, '') : '';
+      const phone = cleanWhatsAppPhone(debtor.phone);
       return phone ? `https://wa.me/${phone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
     }
 
@@ -55,7 +54,15 @@ export function getDebtorQRContent(
         `[${merchantName}]`,
         `Debitur: ${debtor.name} (${debtor.department || 'Kantor'})`,
         `Sisa Hutang: ${formatRupiah(bal.netDebt)}`,
-        `Status: ${bal.status === 'paid' ? 'LUNAS' : bal.status === 'partial' ? 'SEBAGIAN' : 'BELUM DIBAYAR'}`,
+        `Status: ${
+          bal.status === 'paid'
+            ? 'LUNAS'
+            : bal.status === 'partial'
+            ? 'SEBAGIAN'
+            : bal.status === 'deposit'
+            ? 'DEPOSIT (LEBIH BAYAR)'
+            : 'BELUM DIBAYAR'
+        }`,
         `Tanggal: ${new Date().toLocaleDateString('id-ID')}`,
         itemsSummary ? `Item Terakhir:\n${itemsSummary}` : '',
       ]
@@ -77,6 +84,7 @@ export async function generateQRCodeDataURL(
     lightColor?: string;
   }
 ): Promise<string> {
+  const { default: QRCode } = await import('qrcode');
   return QRCode.toDataURL(text, {
     width: options?.width || 320,
     margin: options?.margin ?? 2,
@@ -100,6 +108,7 @@ export async function generateQRCodeSVG(
     lightColor?: string;
   }
 ): Promise<string> {
+  const { default: QRCode } = await import('qrcode');
   return QRCode.toString(text, {
     type: 'svg',
     width: options?.width || 320,

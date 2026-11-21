@@ -18,7 +18,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
 }) => {
   const collectionRate =
     analytics.totalGrossDebt > 0
-      ? Math.round((analytics.totalCollected / analytics.totalGrossDebt) * 100)
+      ? Math.min(100, Math.round((analytics.totalCollected / analytics.totalGrossDebt) * 100))
       : 0;
 
   return (

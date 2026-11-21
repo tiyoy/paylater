@@ -1,4 +1,4 @@
-import { Debtor, TransactionCategory, ClosedWeekDebtorRow } from './types';
+import type { Debtor, TransactionCategory, ClosedWeekDebtorRow } from './types';
 
 export interface DebtorBalance {
   totalCharge: number;

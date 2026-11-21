@@ -76,7 +76,7 @@ NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=
 NEXT_PUBLIC_FIREBASE_DATABASE_ID=(default)
 ```
 
-> **Catatan:** Jika belum memiliki konfigurasi Firebase sendiri, aplikasi secara otomatis menggunakan konfigurasi bawaan yang siap pakai untuk pengujian langsung.
+> **Catatan:** Aplikasi **tidak** memakai kredensial Firebase cadangan. Tanpa `.env.local`, aplikasi tetap berjalan penuh secara offline (Local Storage), tetapi fitur login/cloud dinonaktifkan sampai variabel `NEXT_PUBLIC_FIREBASE_*` diisi. Ini mencegah data pengguna tersimpan tanpa sengaja di proyek Firebase milik pihak lain.
 
 ### 4. Menjalankan Aplikasi (Mode Pengembangan)
 ```bash
@@ -94,7 +94,7 @@ npm start
 ```bash
 npm test
 ```
-Perintah ini menjalankan seluruh unit test (`node:test` + `tsx`) untuk util minggu, agregasi periode, normalisasi payload, dan snapshot buku mingguan.
+Perintah ini menjalankan seluruh unit test (`node:test` + `tsx`): parser, CSV, tanggal lokal, QR, util minggu, agregasi periode, normalisasi payload, dan snapshot buku mingguan.
 
 ### 7. Deploy Otomatis ke Vercel Hobby via GitHub
 
@@ -131,7 +131,8 @@ Pilih environment yang sesuai, minimal **Production**; tambahkan **Preview** dan
 
 - Tambahkan domain produksi Vercel (contoh: `nama-proyek.vercel.app`, atau domain kustom) ke **Firebase Console → Authentication → Settings → Authorized domains** agar login Google dapat digunakan.
 - Pastikan Authentication dan Cloud Firestore aktif pada proyek Firebase yang sama dengan nilai environment Vercel.
-- Sinkronisasi data lintas perangkat tersimpan melalui Firestore saat pengguna login. Endpoint fallback `app/api/sync/route.ts` menyimpan data hanya di memori proses server; jangan mengandalkannya sebagai penyimpanan awan permanen untuk pengguna yang belum login.
+- Sinkronisasi data lintas perangkat tersimpan melalui Firestore saat pengguna login. Tidak ada endpoint server cadangan: tanpa login, data hanya tersimpan di perangkat (offline-first) dan tidak dikirim ke mana pun.
+- Saat login di perangkat baru, aplikasi membaca backup cloud terlebih dahulu dan tidak menimpa backup yang lebih baru. Jika cloud berisi data yang lebih baru dari perangkat, unggahan otomatis ditahan; gunakan tombol **Pulihkan dari Cloud** untuk mengambilnya.
 - Aturan Firestore tetap di-deploy terpisah setelah memilih proyek Firebase yang benar:
 
   ```bash
@@ -194,7 +195,6 @@ paylater-buku-kasbon-piutang-pwa/
 │   ├── layout.tsx           # Root layout, meta PWA & script inisialisasi tema instan
 │   ├── manifest.ts          # Konfigurasi PWA Manifest
 │   ├── page.tsx             # Halaman utama & orkestrasi sync/tema/auth
-│   └── api/sync/            # Endpoint fallback server backup
 ├── components/
 │   ├── Header.tsx           # Navigasi atas, quick theme switch & status Google user
 │   ├── SettingsModal.tsx    # Modal pengaturan tema sistem, Google Auth, font & data

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getDebtorQRContent, generateQRCodeDataURL } from './qrcode';
-import { Debtor } from './types';
+import type { Debtor } from './types';
 
 const mockDebtor: Debtor = {
   id: 'deb-test-1',
@@ -42,13 +42,25 @@ test('getDebtorQRContent formats whatsapp mode with phone and message', () => {
   assert.ok(content.includes(encodeURIComponent('Mas Erik')));
 });
 
+test('getDebtorQRContent normalizes local 08 phone numbers for wa.me', () => {
+  const content = getDebtorQRContent({ ...mockDebtor, phone: '0812-3456-701' }, 'whatsapp');
+  assert.ok(content.startsWith('https://wa.me/628123456701?text='));
+});
+
 test('getDebtorQRContent formats text mode with debt amount', () => {
   const content = getDebtorQRContent(mockDebtor, 'text');
   assert.ok(content.includes('Mas Erik'));
   assert.ok(content.includes('Rp 64.000'));
 });
 
-test('generateQRCodeDataURL produces a valid base64 image data URL', async () => {
+test('generateQRCodeDataURL produces a valid base64 image data URL', async (t) => {
+  try {
+    await import('qrcode');
+  } catch {
+    t.skip('package "qrcode" belum terpasang (jalankan npm install)');
+    return;
+  }
+
   const dataUrl = await generateQRCodeDataURL('https://example.com');
   assert.ok(dataUrl.startsWith('data:image/png;base64,'));
 });

@@ -17,35 +17,45 @@ import {
 import { Debtor } from '@/lib/types';
 import { calculateDebtorBalance } from '@/lib/calculations';
 import { formatRupiah } from '@/lib/parser';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import {
   QRContentType,
   getDebtorQRContent,
   generateQRCodeDataURL,
-  getDebtorShareURL,
 } from '@/lib/qrcode';
 
 interface DebtorQrModalProps {
   isOpen: boolean;
   onClose: () => void;
   debtor: Debtor | null;
+  storeName?: string;
 }
 
-export const DebtorQrModal: React.FC<DebtorQrModalProps> = ({ isOpen, onClose, debtor }) => {
+export const DebtorQrModal: React.FC<DebtorQrModalProps> = ({
+  isOpen,
+  onClose,
+  debtor,
+  storeName = 'PayLater Kantin',
+}) => {
   const [mode, setMode] = useState<QRContentType>('link');
-  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [qrState, setQrState] = useState<{ url: string; key: string } | null>(null);
   const [isCopied, setIsCopied] = useState(false);
 
   const bal = debtor ? calculateDebtorBalance(debtor) : null;
-  const qrContent = debtor ? getDebtorQRContent(debtor, mode) : '';
+  const qrContent = debtor ? getDebtorQRContent(debtor, mode, storeName) : '';
+  // Only show a QR that was generated for the exact current debtor/mode.
+  const qrKey = debtor ? `${debtor.id}:${mode}:${storeName}` : '';
+  const qrDataUrl = qrState?.key === qrKey ? qrState.url : '';
 
   useEffect(() => {
     let isCancelled = false;
     if (debtor) {
-      const content = getDebtorQRContent(debtor, mode);
+      const key = `${debtor.id}:${mode}:${storeName}`;
+      const content = getDebtorQRContent(debtor, mode, storeName);
       generateQRCodeDataURL(content, { width: 360, margin: 2 })
         .then((url) => {
           if (!isCancelled) {
-            setQrDataUrl(url);
+            setQrState({ url, key });
           }
         })
         .catch((err) => {
@@ -55,14 +65,16 @@ export const DebtorQrModal: React.FC<DebtorQrModalProps> = ({ isOpen, onClose, d
     return () => {
       isCancelled = true;
     };
-  }, [debtor, mode]);
+  }, [debtor, mode, storeName]);
 
   if (!isOpen || !debtor || !bal) return null;
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(qrContent);
-    setIsCopied(true);
-    setTimeout(() => setIsCopied(false), 2000);
+  const handleCopy = async () => {
+    const copied = await copyTextToClipboard(qrContent);
+    if (copied) {
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2000);
+    }
   };
 
   const handleDownload = () => {
@@ -188,7 +200,7 @@ export const DebtorQrModal: React.FC<DebtorQrModalProps> = ({ isOpen, onClose, d
         </div>
 
         {/* QR Code Frame */}
-        <div className="mt-4 flex flex-col items-center justify-center p-6 rounded-2xl bg-white shadow-inner">
+        <div className="print-area mt-4 flex flex-col items-center justify-center p-6 rounded-2xl bg-white shadow-inner">
           {!qrDataUrl ? (
             <div className="w-56 h-56 flex flex-col items-center justify-center text-slate-950 gap-2">
               <div className="w-8 h-8 animate-spin rounded-full border-3 border-emerald-600 border-t-transparent" />

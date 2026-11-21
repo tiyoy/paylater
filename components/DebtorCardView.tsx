@@ -7,14 +7,13 @@ import {
   Plus,
   Share2,
   ChevronRight,
-  MoreVertical,
   Banknote,
   Receipt,
   Building,
   QrCode,
 } from 'lucide-react';
 import { Debtor } from '@/lib/types';
-import { calculateDebtorBalance, CATEGORY_META } from '@/lib/calculations';
+import { calculateDebtorBalance } from '@/lib/calculations';
 import { formatRupiah } from '@/lib/parser';
 import { shareToWhatsApp } from '@/lib/export';
 
@@ -27,6 +26,7 @@ interface DebtorCardViewProps {
   onDeleteDebtor: (debtorId: string) => void;
   onShowQr: (debtor: Debtor) => void;
   periodStatsByDebtor?: Map<string, { charge: number; payment: number; label: string }>;
+  senderName?: string;
 }
 
 export const DebtorCardView: React.FC<DebtorCardViewProps> = ({
@@ -38,6 +38,7 @@ export const DebtorCardView: React.FC<DebtorCardViewProps> = ({
   onDeleteDebtor,
   onShowQr,
   periodStatsByDebtor,
+  senderName = 'Kantin / Kasir',
 }) => {
   if (debtors.length === 0) {
     return (
@@ -274,7 +275,7 @@ export const DebtorCardView: React.FC<DebtorCardViewProps> = ({
 
                   {/* WA Share */}
                   <button
-                    onClick={() => shareToWhatsApp(debtor)}
+                    onClick={() => shareToWhatsApp(debtor, senderName)}
                     className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-950/50 hover:text-emerald-300 transition cursor-pointer shrink-0"
                     title="Kirim rincian tagihan via WhatsApp"
                   >

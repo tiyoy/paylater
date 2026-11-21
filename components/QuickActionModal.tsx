@@ -101,7 +101,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-emerald-100/90 mt-0.5">
-                  Daftarkan nama, divisi kantor, nomor WA & limit kasbon
+                  Daftarkan nama, divisi kantor, nomor WA & catatan debitur
                 </p>
               </div>
             </div>

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, TrendingUp, PieChart, Users, Award, ShieldAlert, FileDown, CalendarDays } from 'lucide-react';
-import { Debtor, ClosedWeekRecord } from '@/lib/types';
+import type { Debtor, ClosedWeekRecord } from '@/lib/types';
 import { calculateGlobalAnalytics, calculatePeriodAnalytics, CATEGORY_META } from '@/lib/calculations';
 import { formatRupiah, formatCompactRupiah } from '@/lib/parser';
 import { downloadCSV, exportDebtorsToCSV } from '@/lib/csv';

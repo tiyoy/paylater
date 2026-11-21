@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Settings,
@@ -25,14 +25,14 @@ import {
   Monitor,
   DownloadCloud,
 } from 'lucide-react';
-import { AppSettings, FontChoice, ColorPalette, ThemeMode, Debtor, AppDataPayload, ClosedWeekRecord } from '@/lib/types';
+import type { AppSettings, FontChoice, ColorPalette, ThemeMode, Debtor, AppDataPayload, ClosedWeekRecord, ActionResult } from '@/lib/types';
 import { FONT_OPTIONS, SYSTEM_FONT_FAMILY } from '@/lib/fonts';
 import { exportDebtorsToCSV, downloadCSV } from '@/lib/csv';
 import {
   signInWithGoogle,
   logOutFromGoogle,
 } from '@/lib/firebase';
-import { restoreFromCloud } from '@/lib/storage';
+import { restoreFromCloud, pullSettingsFromCloud, loadAppSettings } from '@/lib/storage';
 import { ConfirmActionModal } from '@/components/ConfirmActionModal';
 
 interface SettingsModalProps {
@@ -46,7 +46,8 @@ interface SettingsModalProps {
   onRestorePayload?: (payload: AppDataPayload) => void;
   onResetSeedData: () => void;
   onClearAllData: () => void;
-  onTriggerCloudSync: () => void;
+  onTriggerCloudSync: () => Promise<ActionResult>;
+  onCloudConnected?: () => Promise<void>;
   syncState: string;
   requirePassword?: boolean;
   onVerifyE2EE?: (passphrase: string) => Promise<boolean>;
@@ -64,6 +65,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onResetSeedData,
   onClearAllData,
   onTriggerCloudSync,
+  onCloudConnected,
   syncState,
   requirePassword = false,
   onVerifyE2EE,
@@ -87,6 +89,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   );
   const [pendingReset, setPendingReset] = useState<'seed' | 'clear' | null>(null);
   const [saveToast, setSaveToast] = useState(false);
+
+  // Re-sync local form state whenever the modal is opened, so settings pulled
+  // from Firestore (or changed elsewhere) are reflected instead of stale values.
+  /* eslint-disable react-hooks/set-state-in-effect -- intentional form reset on open */
+  useEffect(() => {
+    if (!isOpen) return;
+    setStoreName(settings.storeName);
+    setOwnerName(settings.ownerName);
+    setSelectedFont(settings.fontChoice);
+    setSelectedPalette(settings.colorPalette);
+    setSelectedThemeMode(settings.themeMode || 'system');
+    setAutoSync(settings.autoSyncEnabled);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   if (!isOpen) return null;
 
@@ -133,10 +150,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         googleUser: user,
       };
       onSaveSettings(updated);
-      // Auto trigger sync after login
-      setTimeout(() => {
-        onTriggerCloudSync();
-      }, 500);
+
+      // Adopt the existing cloud backup / synced settings BEFORE any upload, so
+      // logging in on a new device cannot overwrite the account's ledger.
+      if (onCloudConnected) {
+        await onCloudConnected();
+      } else {
+        await onTriggerCloudSync();
+      }
+
+      // Settings may have been pulled from Firestore by the cloud session.
+      const refreshed = loadAppSettings();
+      setStoreName(refreshed.storeName);
+      setOwnerName(refreshed.ownerName);
+      setSelectedFont(refreshed.fontChoice);
+      setSelectedPalette(refreshed.colorPalette);
+      setSelectedThemeMode(refreshed.themeMode || 'system');
+      setAutoSync(refreshed.autoSyncEnabled);
     } catch (err: any) {
       setAuthError(err.message || 'Gagal login dengan Google');
     } finally {
@@ -164,19 +194,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
     setIsRestoringCloud(true);
     try {
-      const payload = await restoreFromCloud();
-      if (payload && payload.debtors.length > 0) {
-        if (onRestorePayload) {
-          onRestorePayload(payload);
-        } else {
-          onImportComplete(payload.debtors);
-        }
-        alert(`✅ Berhasil memulihkan ${payload.debtors.length} data debitur dari Cloud Firestore!`);
-      } else {
-        alert('ℹ️ Tidak ditemukan catatan debitur di cloud untuk akun ini.');
+      const result = await restoreFromCloud();
+      if (!result.success) {
+        alert('⚠️ ' + result.error);
+        return;
       }
+
+      if (onRestorePayload) {
+        onRestorePayload(result.payload);
+      } else {
+        onImportComplete(result.payload.debtors);
+      }
+
+      const remoteSettings = await pullSettingsFromCloud();
+      if (remoteSettings) {
+        onSaveSettings(remoteSettings);
+        setStoreName(remoteSettings.storeName);
+        setOwnerName(remoteSettings.ownerName);
+        setSelectedFont(remoteSettings.fontChoice);
+        setSelectedPalette(remoteSettings.colorPalette);
+        setSelectedThemeMode(remoteSettings.themeMode || 'system');
+        setAutoSync(remoteSettings.autoSyncEnabled);
+      }
+
+      alert(`✅ Berhasil memulihkan ${result.payload.debtors.length} data debitur dari Cloud Firestore!`);
     } catch (err: any) {
-      alert('Gagal memulihkan dari cloud: ' + (err.message || 'Terjadi kesalahan'));
+      alert('Gagal memulihkan dari cloud: ' + (err?.message || 'Terjadi kesalahan'));
     } finally {
       setIsRestoringCloud(false);
     }
@@ -746,9 +789,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                       <button
-                        onClick={() => {
-                          onTriggerCloudSync();
-                          alert('☁️ Sinkronisasi data ke Cloud Firestore berhasil dipicu!');
+                        onClick={async () => {
+                          const result = await onTriggerCloudSync();
+                          alert(`${result.success ? '✅' : '⚠️'} ${result.message}`);
                         }}
                         className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-blue-600/30 hover:bg-blue-600/50 text-blue-200 border border-blue-500/30 text-xs font-bold transition cursor-pointer"
                       >

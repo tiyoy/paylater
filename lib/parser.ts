@@ -1,4 +1,4 @@
-import { ParsedItem, ParseResult, TransactionCategory } from './types';
+import type { ParsedItem, ParseResult, TransactionCategory } from './types';
 
 /**
  * Detect category from text/item name
@@ -150,15 +150,20 @@ export function parseExpression(input: string): ParseResult {
   }
 
   const raw = input.trim();
-  // Strip out day / title prefix if present e.g. "Senin :" or "Mas Erik :"
+  // Strip a leading day/title label if present, e.g. "Senin :" or "Mas Erik :".
+  // Only the FIRST colon is considered, and only when the prefix is not itself a
+  // payment/deposit keyword ("Bayar: 100rb" must stay a payment).
   let expressionText = raw;
-  const colonIndex = expressionText.lastIndexOf(':');
-  if (colonIndex !== -1 && colonIndex < expressionText.length - 1) {
-    expressionText = expressionText.substring(colonIndex + 1).trim();
+  const colonIndex = expressionText.indexOf(':');
+  if (colonIndex > 0 && colonIndex < 60) {
+    const prefix = expressionText.substring(0, colonIndex).trim();
+    if (prefix && detectCategory(prefix) === 'other') {
+      expressionText = expressionText.substring(colonIndex + 1).trim();
+    }
   }
 
   // Detect whether expression has "rb" or "k" anywhere to inform implicit thousands for bare numbers
-  const hasThousandShortcut = /(?:rb|k|ribu)/i.test(expressionText);
+  const hasThousandShortcut = /\d\s*(?:rb|ribu|k)\b/i.test(expressionText);
 
   // Split tokens by '+' or '-' while preserving the delimiter
   // e.g. "15rb+162rb-100rb" => ["+15rb", "+162rb", "-100rb"]

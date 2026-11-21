@@ -1,4 +1,4 @@
-import { Debtor, ClosedWeekRecord } from './types';
+import type { Debtor, ClosedWeekRecord } from './types';
 import { calculateDebtorBalance } from './calculations';
 import { formatRupiah } from './parser';
 

@@ -459,3 +459,45 @@ html.light .ring-white\/10 {
 html.light .border-slate-950 {
   border-color: #ffffff !important;
 }
+
+/* ========================================================
+   PRINT / SAVE AS PDF
+   Only the element marked .print-area is printed, so receipt
+   and QR printing no longer dumps the whole application UI.
+   ======================================================== */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible !important;
+  }
+
+  .print-area {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 16px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .print-area img {
+    max-width: 260px;
+    height: auto;
+  }
+
+  @page {
+    margin: 12mm;
+  }
+}

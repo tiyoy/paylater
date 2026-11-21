@@ -4,7 +4,7 @@ import React from 'react';
 import { Debtor } from '@/lib/types';
 import { calculateDebtorBalance } from '@/lib/calculations';
 import { formatRupiah } from '@/lib/parser';
-import { Plus, Banknote, Share2, CheckCircle2, ChevronRight, QrCode, Wallet } from 'lucide-react';
+import { Plus, Banknote, Share2, ChevronRight, QrCode, Wallet } from 'lucide-react';
 import { shareToWhatsApp } from '@/lib/export';
 
 interface DebtorKanbanViewProps {
@@ -13,6 +13,7 @@ interface DebtorKanbanViewProps {
   onAddTransaction: (debtor: Debtor, type?: 'charge' | 'deposit') => void;
   onPayTransaction: (debtor: Debtor) => void;
   onShowQr: (debtor: Debtor) => void;
+  senderName?: string;
 }
 
 export const DebtorKanbanView: React.FC<DebtorKanbanViewProps> = ({
@@ -21,6 +22,7 @@ export const DebtorKanbanView: React.FC<DebtorKanbanViewProps> = ({
   onAddTransaction,
   onPayTransaction,
   onShowQr,
+  senderName = 'Kantin / Kasir',
 }) => {
   const unpaidList = debtors.filter((d) => calculateDebtorBalance(d).status === 'unpaid');
   const partialList = debtors.filter((d) => calculateDebtorBalance(d).status === 'partial');
@@ -58,7 +60,10 @@ export const DebtorKanbanView: React.FC<DebtorKanbanViewProps> = ({
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {columns.map((col) => {
         const totalColumnDebt = col.list.reduce(
-          (sum, d) => sum + calculateDebtorBalance(d).netDebt,
+          (sum, d) => {
+            const balance = calculateDebtorBalance(d);
+            return sum + (col.id === 'deposit' ? balance.remainingDeposit : balance.netDebt);
+          },
           0
         );
 
@@ -172,7 +177,7 @@ export const DebtorKanbanView: React.FC<DebtorKanbanViewProps> = ({
                             <QrCode className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => shareToWhatsApp(debtor)}
+                            onClick={() => shareToWhatsApp(debtor, senderName)}
                             className="p-1 rounded text-emerald-400 hover:bg-emerald-950 transition"
                             title="Kirim WA Tagihan"
                           >

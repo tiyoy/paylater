@@ -22,10 +22,11 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { Debtor, Transaction } from '@/lib/types';
-import { calculateDebtorBalance, CATEGORY_META } from '@/lib/calculations';
+import { calculateDebtorBalance } from '@/lib/calculations';
 import { formatRupiah } from '@/lib/parser';
-import { shareToWhatsApp, generateWhatsAppMessage, getWhatsAppDirectLink } from '@/lib/export';
+import { generateWhatsAppMessage, getWhatsAppDirectLink } from '@/lib/export';
 import { generateQRCodeDataURL, getDebtorShareURL } from '@/lib/qrcode';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import { ConfirmActionModal } from '@/components/ConfirmActionModal';
 
 interface DebtorDetailModalProps {
@@ -41,6 +42,8 @@ interface DebtorDetailModalProps {
   onSettleFull: (debtor: Debtor) => void;
   requirePassword?: boolean;
   onVerifyE2EE?: (passphrase: string) => Promise<boolean>;
+  storeName?: string;
+  senderName?: string;
 }
 
 export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
@@ -56,6 +59,8 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
   onSettleFull,
   requirePassword = false,
   onVerifyE2EE,
+  storeName = 'PayLater Kantin',
+  senderName = 'Kantin / Kasir',
 }) => {
   const [activeTab, setActiveTab] = useState<'transactions' | 'whatsapp' | 'receipt' | 'qrcode'>('transactions');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -82,7 +87,7 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
   }
 
   // Generate QR when tab is opened
-  React.useEffect(() => {
+  useEffect(() => {
     let isCancelled = false;
     if (debtor && activeTab === 'qrcode') {
       const shareUrl = getDebtorShareURL(debtor.id);
@@ -100,17 +105,19 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
   if (!isOpen || !debtor) return null;
 
   const bal = calculateDebtorBalance(debtor);
-  const waMessage = generateWhatsAppMessage(debtor);
+  const waMessage = generateWhatsAppMessage(debtor, senderName);
 
   const handlePrint = () => {
     window.print();
   };
 
-  const handleCopyLink = () => {
+  const handleCopyLink = async () => {
     const url = getDebtorShareURL(debtor.id);
-    navigator.clipboard.writeText(url);
-    setIsCopied(true);
-    setTimeout(() => setIsCopied(false), 2000);
+    const copied = await copyTextToClipboard(url);
+    if (copied) {
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2000);
+    }
   };
 
   const handleDownloadQr = () => {
@@ -429,11 +436,13 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         const directUrl = getWhatsAppDirectLink(debtor, targetPhone);
-                        navigator.clipboard.writeText(directUrl);
-                        setIsWaLinkCopied(true);
-                        setTimeout(() => setIsWaLinkCopied(false), 2000);
+                        const copied = await copyTextToClipboard(directUrl);
+                        if (copied) {
+                          setIsWaLinkCopied(true);
+                          setTimeout(() => setIsWaLinkCopied(false), 2000);
+                        }
                       }}
                       className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-teal-400 transition cursor-pointer flex-shrink-0"
                     >
@@ -472,10 +481,12 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
                   <span className="text-xs font-bold text-slate-300">Format Isi Pesan WhatsApp:</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(waMessage);
-                      setIsMsgCopied(true);
-                      setTimeout(() => setIsMsgCopied(false), 2000);
+                    onClick={async () => {
+                      const copied = await copyTextToClipboard(waMessage);
+                      if (copied) {
+                        setIsMsgCopied(true);
+                        setTimeout(() => setIsMsgCopied(false), 2000);
+                      }
                     }}
                     className="text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1 transition cursor-pointer"
                   >
@@ -492,9 +503,9 @@ export const DebtorDetailModal: React.FC<DebtorDetailModalProps> = ({
 
           {activeTab === 'receipt' && (
             <div className="space-y-3">
-              <div className="max-w-md mx-auto p-6 rounded-2xl bg-white text-slate-950 shadow-lg font-mono text-xs">
+              <div className="print-area max-w-md mx-auto p-6 rounded-2xl bg-white text-slate-950 shadow-lg font-mono text-xs">
                 <div className="text-center pb-3 border-b border-dashed border-slate-300">
-                  <h4 className="font-black text-sm tracking-widest uppercase">PAYLATER KANTIN</h4>
+                  <h4 className="font-black text-sm tracking-widest uppercase">{storeName}</h4>
                   <p className="text-[10px] text-slate-600">Bukti Catatan Kasbon & Piutang</p>
                   <p className="text-[10px] text-slate-600 mt-1">{new Date().toLocaleString('id-ID')}</p>
                 </div>

@@ -1,4 +1,4 @@
-import { Debtor } from './types';
+import type { Debtor } from './types';
 
 export const INITIAL_DEBTORS_DATA: Debtor[] = [
   {

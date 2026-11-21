@@ -13,6 +13,7 @@ interface QuickPosViewProps {
     description: string,
     amount: number,
     category: TransactionCategory,
+    type: 'charge' | 'payment' | 'deposit',
     expression?: string
   ) => void;
 }
@@ -37,32 +38,49 @@ export const QuickPosView: React.FC<QuickPosViewProps> = ({ debtors, onAddQuickT
   const [expressionInput, setExpressionInput] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState('');
 
-  const selectedDebtor = debtors.find((d) => d.id === selectedDebtorId);
+  const selectedDebtor = debtors.find((d) => d.id === selectedDebtorId) ?? debtors[0];
+  const activeDebtorId = selectedDebtor?.id || '';
   const bal = selectedDebtor ? calculateDebtorBalance(selectedDebtor) : null;
 
   const handleQuickAdd = (name: string, amount: number, category: TransactionCategory) => {
-    if (!selectedDebtorId) return;
-    onAddQuickTransaction(selectedDebtorId, name, amount, category, `${name} = ${amount / 1000}rb`);
+    if (!activeDebtorId) return;
+    onAddQuickTransaction(
+      activeDebtorId,
+      name,
+      amount,
+      category,
+      'charge',
+      `${name} = ${amount / 1000}rb`
+    );
     triggerFeedback(`Ditambahkan: ${name} (${formatRupiah(amount)})`);
   };
 
   const handleExpressionSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedDebtorId || !expressionInput.trim()) return;
+    if (!activeDebtorId || !expressionInput.trim()) return;
 
     const parsed = parseExpression(expressionInput);
     if (parsed.items.length === 0) return;
 
     for (const item of parsed.items) {
       onAddQuickTransaction(
-        selectedDebtorId,
+        activeDebtorId,
         item.name,
         item.subtotal,
         item.category,
+        item.type,
         expressionInput
       );
     }
-    triggerFeedback(`Tercatat: ${formatRupiah(parsed.totalCharge)} untuk ${selectedDebtor?.name}`);
+
+    const parts: string[] = [];
+    if (parsed.totalCharge > 0) parts.push(`kasbon ${formatRupiah(parsed.totalCharge)}`);
+    if (parsed.totalPayment > 0) parts.push(`bayar/deposit ${formatRupiah(parsed.totalPayment)}`);
+    triggerFeedback(
+      `Tercatat: ${parts.length > 0 ? parts.join(' + ') : formatRupiah(parsed.netAmount)} untuk ${
+        selectedDebtor?.name || 'debitur'
+      }`
+    );
     setExpressionInput('');
   };
 
@@ -99,7 +117,7 @@ export const QuickPosView: React.FC<QuickPosViewProps> = ({ debtors, onAddQuickT
         <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin">
           {debtors.map((deb) => {
             const debBal = calculateDebtorBalance(deb);
-            const isSelected = deb.id === selectedDebtorId;
+            const isSelected = deb.id === activeDebtorId;
             return (
               <button
                 key={deb.id}
